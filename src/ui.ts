@@ -36,11 +36,13 @@ export class UI {
   private readonly prompt: HTMLButtonElement;
   private readonly toast = el("div", "toast");
   private readonly mapCanvas = el("canvas", "minimap");
+  /** Island and town markers, drawn once; only the arrow changes from frame to frame. */
+  private readonly mapBackground = el("canvas");
   private toastTimer = 0;
   private promptKey = "";
 
   constructor(
-    private readonly islandMap: HTMLCanvasElement,
+    islandMap: HTMLCanvasElement,
     private readonly towns: readonly Town[],
     actions: { play: () => void; switchPet: () => void },
     touchControls: HTMLElement,
@@ -48,6 +50,7 @@ export class UI {
     this.prompt = button("", "prompt", actions.play);
     this.prompt.hidden = true;
     this.mapCanvas.width = this.mapCanvas.height = 360;
+    this.drawMapBackground(islandMap);
     this.mapCanvas.setAttribute("role", "img");
     this.mapCanvas.setAttribute("aria-label", "Island map");
     const hints = el("div", "hints");
@@ -79,16 +82,15 @@ export class UI {
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove("visible"), 2600);
   }
 
-  drawMap(x: number, z: number, heading: number): void {
-    const context = this.mapCanvas.getContext("2d")!;
-    const size = this.mapCanvas.width;
+  private drawMapBackground(islandMap: HTMLCanvasElement): void {
+    const size = (this.mapBackground.width = this.mapBackground.height = this.mapCanvas.width);
+    const context = this.mapBackground.getContext("2d")!;
     const at = (value: number): number => (value / WORLD_SIZE + 0.5) * size;
-    context.clearRect(0, 0, size, size);
-    context.save();
     context.beginPath();
     context.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
     context.clip();
-    context.drawImage(this.islandMap, 0, 0, size, size);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(islandMap, 0, 0, size, size);
     context.globalCompositeOperation = "multiply";
     context.fillStyle = "#fffdf5";
     context.fillRect(0, 0, size, size);
@@ -110,7 +112,15 @@ export class UI {
       context.fillStyle = town.textColor;
       context.fillText(town.name[0], at(center.x), at(center.z) + 2);
     }
-    context.translate(at(x), at(z));
+  }
+
+  drawMap(x: number, z: number, heading: number): void {
+    const context = this.mapCanvas.getContext("2d")!;
+    const size = this.mapCanvas.width;
+    context.clearRect(0, 0, size, size);
+    context.drawImage(this.mapBackground, 0, 0);
+    context.save();
+    context.translate((x / WORLD_SIZE + 0.5) * size, (z / WORLD_SIZE + 0.5) * size);
     context.rotate(Math.PI - heading);
     context.beginPath();
     context.moveTo(0, -17);
@@ -121,6 +131,7 @@ export class UI {
     context.fillStyle = "#22252b";
     context.fill();
     context.lineWidth = 4;
+    context.strokeStyle = "#ffffff";
     context.stroke();
     context.restore();
   }

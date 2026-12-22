@@ -14,8 +14,13 @@ import { UI } from "./ui";
 import { Colliders } from "./world/colliders";
 import { clearance, HUB_RADIUS, ISLAND_RADIUS, nearestSlot, slotCenter, SLOT_COUNT, townDistance } from "./world/layout";
 import { Portal } from "./world/portal";
+import { ON_PHONE } from "./world/quality";
 import { Scenery } from "./world/scenery";
+import { skyDome } from "./world/sky";
 import { Terrain } from "./world/terrain";
+
+// Let the browser show the loading message before the island is built, which briefly keeps it busy.
+await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 const PORTAL_REACH = 5;
 const EMPTY_GROUND = [206, 178, 134] as const;
@@ -28,16 +33,16 @@ renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HORIZON, 110, 420);
-scene.add(skyDome());
+const SUN_OFFSET = new THREE.Vector3(42, 54, 30);
+const sunDirection = SUN_OFFSET.clone().normalize();
+scene.add(skyDome(sunDirection, HORIZON));
 
-scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x9a9a6a, 1.7));
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-const SUN_OFFSET = new THREE.Vector3(38, 60, 30);
+// Warm sun against cool, soft light from the sky
+scene.add(new THREE.HemisphereLight(0xcfe9ff, 0xa8a070, 1.55));
+const sun = new THREE.DirectionalLight(0xffe9c4, 3.1);
 sun.castShadow = true;
-// Phones have dense screens and small GPUs, so they get slightly softer rendering.
-const onPhone = matchMedia("(pointer: coarse)").matches;
-sun.shadow.mapSize.setScalar(onPhone ? 1024 : 2048);
-const shadowRange = 46;
+sun.shadow.mapSize.setScalar(ON_PHONE ? 1024 : 4096);
+const shadowRange = ON_PHONE ? 34 : 46;
 sun.shadow.camera.left = sun.shadow.camera.bottom = -shadowRange;
 sun.shadow.camera.right = sun.shadow.camera.top = shadowRange;
 sun.shadow.camera.far = 160;
@@ -47,7 +52,10 @@ scene.add(sun, sun.target);
 const colliders = new Colliders();
 const townAt = new Map(TOWNS.map((town) => [town.slot, town]));
 const terrain = new Terrain(
-  Array.from({ length: SLOT_COUNT }, (_, slot) => townAt.get(slot)?.ground ?? EMPTY_GROUND),
+  Array.from({ length: SLOT_COUNT }, (_, slot) => {
+    const town = townAt.get(slot);
+    return { color: town?.ground ?? EMPTY_GROUND, paved: town !== undefined };
+  }),
   renderer.capabilities.getMaxAnisotropy(),
 );
 scene.add(terrain.mesh);
@@ -69,7 +77,7 @@ for (let slot = 0; slot < SLOT_COUNT; slot++) {
   scene.add(builder.finish());
 }
 
-const scenery = new Scenery(terrain, colliders);
+const scenery = new Scenery(terrain, colliders, sunDirection, HORIZON);
 scene.add(scenery.group);
 
 const input = new Input();
@@ -134,26 +142,6 @@ async function play(): Promise<void> {
   setMode("exploring");
 }
 
-function skyDome(): THREE.Mesh {
-  const geometry = new THREE.SphereGeometry(800, 32, 24);
-  const top = new THREE.Color(0x3f9fe8);
-  const horizon = new THREE.Color(HORIZON);
-  const color = new THREE.Color();
-  const positions = geometry.attributes.position;
-  const colors = new Float32Array(positions.count * 3);
-  for (let i = 0; i < positions.count; i++) {
-    const height = Math.max(0, positions.getY(i) / 800);
-    color.lerpColors(horizon, top, Math.min(1, height * 1.7)).toArray(colors, i * 3);
-  }
-  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  const dome = new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
-  );
-  dome.renderOrder = -1;
-  return dome;
-}
-
 /** Works out which town the player is in, greets them on arrival and offers its game at the portal. */
 function updateTown(): void {
   const { x, z } = player.position;
@@ -170,7 +158,7 @@ function updateTown(): void {
 }
 
 function resize(): void {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, onPhone ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, ON_PHONE ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   view.camera.aspect = window.innerWidth / window.innerHeight;
   view.camera.updateProjectionMatrix();
@@ -212,6 +200,7 @@ player.heading = 0; // the start screen shows the pet from the front, with the t
 view.update(0, player.position, 0, true);
 window.addEventListener("resize", resize);
 resize();
+document.querySelector("#loading")?.remove();
 setMode("picking");
 renderer.setAnimationLoop(frame);
 

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { TOWN_RADIUS } from "../world/layout";
 import { sign, textTexture } from "../world/labels";
 import type { Sculpt } from "../world/sculpt";
@@ -7,15 +8,41 @@ import type { TownBuilder } from "./builder";
 const DOOR = 0x7a4a2b;
 const GLASS = 0xbfe9ff;
 
-function cottage(sculpt: Sculpt, wall: number, roof: number): void {
+const TIMBER = 0x9b6a43;
+
+function windowWithBox(sculpt: Sculpt, x: number, y: number, z: number, flowers: number): void {
   sculpt
-    .box(wall, [4.2, 3, 3.8], 0, 1.5, 0)
-    .add(new THREE.ConeGeometry(3.7, 2.2, 4), roof, 0, 4.1, 0, { rotation: [0, Math.PI / 4, 0] })
-    .box(0xb0643f, [0.6, 1.4, 0.6], 1.1, 4.4, -0.6)
-    .box(DOOR, [1, 1.9, 0.15], 0, 0.95, 1.92)
-    .ball(0xffd166, 0.08, 0.32, 0.95, 2.04);
-  for (const x of [-1.35, 1.35]) {
-    sculpt.box(0xffffff, [1, 1, 0.1], x, 1.7, 1.92).box(GLASS, [0.8, 0.8, 0.14], x, 1.7, 1.93);
+    .box(0xffffff, [1.02, 1.12, 0.12], x, y, z)
+    .box(GLASS, [0.8, 0.9, 0.16], x, y, z)
+    .box(0xffffff, [0.07, 0.9, 0.2], x, y, z)
+    .box(0xffffff, [0.8, 0.07, 0.2], x, y, z)
+    .box(TIMBER, [1.1, 0.24, 0.28], x, y - 0.68, z + 0.12);
+  for (const offset of [-0.36, -0.12, 0.12, 0.36]) {
+    sculpt.ball(0x5aa552, 0.13, x + offset, y - 0.52, z + 0.14).ball(flowers, 0.09, x + offset + 0.03, y - 0.42, z + 0.18);
+  }
+}
+
+function cottage(sculpt: Sculpt, wall: number, roof: number, flowers: number): void {
+  const trim = new THREE.Color(roof).multiplyScalar(0.78).getHex();
+  sculpt
+    .box(0xb8b2a6, [4.5, 0.5, 4.1], 0, 0.2, 0)
+    .box(wall, [4.2, 3, 3.8], 0, 1.6, 0)
+    // Two stacked layers make the eaves flare out.
+    .add(new THREE.CylinderGeometry(2.75, 3.75, 0.7, 4), trim, 0, 3.3, 0, { rotation: [0, Math.PI / 4, 0] })
+    .add(new THREE.ConeGeometry(3.05, 2.4, 4), roof, 0, 4.6, 0, { rotation: [0, Math.PI / 4, 0] })
+    .box(0xb0643f, [0.65, 1.5, 0.65], 1.15, 4.7, -0.7)
+    .box(0x8d4c2e, [0.8, 0.18, 0.8], 1.15, 5.5, -0.7)
+    // Door under a small porch roof
+    .box(TIMBER, [1.35, 2.15, 0.14], 0, 1.1, 1.9)
+    .box(DOOR, [1.05, 1.95, 0.2], 0, 1.03, 1.93)
+    .box(GLASS, [0.45, 0.4, 0.24], 0, 1.55, 1.93)
+    .ball(0xffd166, 0.08, 0.35, 0.98, 2.07)
+    .box(trim, [1.8, 0.14, 0.85], 0, 2.4, 2.2, { rotation: [0.3, 0, 0] })
+    .box(0xc9c3b6, [1.5, 0.2, 0.7], 0, 0.1, 2.35);
+  for (const x of [-2.02, 2.02]) for (const z of [-1.82, 1.82]) sculpt.box(TIMBER, [0.24, 2.9, 0.24], x, 1.6, z);
+  for (const x of [-1.38, 1.38]) windowWithBox(sculpt, x, 1.85, 1.92, flowers);
+  for (const [x, size] of [[-2.1, 0.5], [-1.55, 0.36], [2.15, 0.46]]) {
+    sculpt.add(new THREE.IcosahedronGeometry(size, 1), 0x4f9c4c, x, size * 0.65, 2.45);
   }
 }
 
@@ -24,7 +51,7 @@ function letterTile(letter: string, size: number, background: string): THREE.Mes
   const map = textTexture(letter, { width: 256, height: 256, background, color: "#ffffff", radius: 0 });
   const side = new THREE.MeshStandardMaterial({ color: background });
   const front = new THREE.MeshStandardMaterial({ map });
-  const tile = new THREE.Mesh(new THREE.BoxGeometry(size, size, size * 0.6), [side, side, side, side, front, front]);
+  const tile = new THREE.Mesh(new RoundedBoxGeometry(size, size, size * 0.6, 3, size * 0.07), [side, side, side, side, front, front]);
   tile.castShadow = true;
   return tile;
 }
@@ -34,7 +61,7 @@ export function buildWordTown(town: TownBuilder): void {
   const yellow = "#d3ad3c";
   const gray = "#7b8087";
   town.houses(2.9, (sculpt, i) =>
-    cottage(sculpt, [0xfaf3e3, 0xe9f1e4, 0xf6ead0][i % 3], [0x5fa858, 0xd3ad3c, 0x7b8087][i % 3]),
+    cottage(sculpt, [0xfaf3e3, 0xe9f1e4, 0xf6ead0][i % 3], [0x5fa858, 0xd9a93a, 0x7f8790][i % 3], [0xff6f91, 0xffffff, 0xffd23f][i % 3]),
   );
   [..."WORDLE"].forEach((letter, i) => {
     const tile = letterTile(letter, 2.3, [green, yellow, green, gray, yellow, green][i]);
@@ -73,9 +100,19 @@ export function buildFruitTown(town: TownBuilder): void {
   const colors = [0xf2545b, 0xffa62b, 0x9b5de5, 0xffd23f, 0x8ac926, 0xff8fab];
   town.houses(2.8, (sculpt, i) => {
     fruit(sculpt, colors[i], 2.6, 0, 0);
-    sculpt.box(DOOR, [1.1, 1.8, 0.4], 0, 0.9, 2.35).ball(0xffd166, 0.09, 0.35, 0.9, 2.6);
+    // Round-topped door in a pale frame
+    sculpt
+      .box(0xfff3dc, [1.5, 1.7, 0.5], 0, 0.85, 2.3)
+      .add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 20), 0xfff3dc, 0, 1.7, 2.3, { rotation: [Math.PI / 2, 0, 0] })
+      .box(DOOR, [1.1, 1.7, 0.5], 0, 0.85, 2.38)
+      .add(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 20), DOOR, 0, 1.7, 2.38, { rotation: [Math.PI / 2, 0, 0] })
+      .ball(0xffd166, 0.09, 0.35, 0.95, 2.68)
+      .box(0xcdbfa8, [1.6, 0.18, 0.8], 0, 0.09, 2.9);
     for (const x of [-1.25, 1.25]) {
-      sculpt.ball(0xffffff, 0.5, x, 2.9, 2.0, { scale: [1, 1, 0.35] }).ball(GLASS, 0.38, x, 2.9, 2.08, { scale: [1, 1, 0.4] });
+      const facing = { rotation: [Math.PI / 2 - 0.12, 0, -Math.sign(x) * 0.55] as [number, number, number] };
+      sculpt
+        .add(new THREE.CylinderGeometry(0.56, 0.6, 0.3, 24), 0xfff3dc, x, 2.85, 2.05, facing)
+        .add(new THREE.CylinderGeometry(0.42, 0.42, 0.36, 24), GLASS, x, 2.85, 2.06, facing);
     }
   });
 
@@ -111,12 +148,13 @@ export function buildFruitTown(town: TownBuilder): void {
 const BLOCK_COLORS = [0xf94144, 0xf8961e, 0xf9c74f, 0x43aa8b, 0x4d96ff, 0x9d4edd];
 
 function block(sculpt: Sculpt, color: number, size: number, x: number, y: number, z: number): void {
-  const inner = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.28);
-  sculpt
-    .box(color, [size, size, size], x, y, z)
-    .box(inner, [size * 0.66, size * 0.66, size * 1.05], x, y, z)
-    .box(inner, [size * 1.05, size * 0.66, size * 0.66], x, y, z)
-    .box(inner, [size * 0.66, size * 1.05, size * 0.66], x, y, z);
+  const inner = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.3);
+  const panel = size * 0.6;
+  sculpt.add(new RoundedBoxGeometry(size, size, size, 2, size * 0.1), color, x, y, z, { smooth: true });
+  // A raised square on each face
+  for (const [w, h, d] of [[panel, panel, size * 1.05], [size * 1.05, panel, panel], [panel, size * 1.05, panel]]) {
+    sculpt.add(new RoundedBoxGeometry(w, h, d, 1, size * 0.03), inner, x, y, z, { smooth: true });
+  }
 }
 
 export function buildBlockTown(town: TownBuilder): void {

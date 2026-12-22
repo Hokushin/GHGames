@@ -1,21 +1,26 @@
 import * as THREE from "three";
 import {
   clearance,
+  HUB_RADIUS,
   ISLAND_RADIUS,
   nearestSlot,
   pathDistance,
   RING_RADIUS,
+  slotCenter,
   slotAngle,
   SLOT_COUNT,
   townDistance,
   WORLD_SIZE,
 } from "./layout";
+import { ON_PHONE } from "./quality";
 import { noise } from "./random";
 
 const CELLS = 200;
 const CELL_SIZE = WORLD_SIZE / CELLS;
 const HALF = WORLD_SIZE / 2;
-const TEXTURE_SIZE = 1024;
+const TEXTURE_SIZE = ON_PHONE ? 1024 : 2048;
+/** Nothing but seabed beyond this distance from the center. */
+const SHORE_LIMIT = ISLAND_RADIUS + 12;
 const PLATEAU = 2.4;
 const SEA_DEPTH = 5;
 
@@ -27,7 +32,15 @@ const SAND: RGB = [240, 219, 160];
 const GRASS: RGB = [118, 184, 82];
 const GRASS_DARK: RGB = [92, 160, 70];
 const HILLTOP: RGB = [168, 196, 110];
-const PATH: RGB = [222, 196, 148];
+const PATH: RGB = [226, 200, 152];
+const WET_SAND: RGB = [205, 178, 122];
+const HUB: RGB = [226, 212, 186];
+
+export interface TownGround {
+  color: RGB;
+  /** Paved like a town square, rather than bare earth. */
+  paved: boolean;
+}
 
 function coastRadius(angle: number): number {
   return (
@@ -61,10 +74,13 @@ export class Terrain {
   readonly mesh: THREE.Mesh;
   /** Top-down picture of the island, also used by the minimap. -Z is up. */
   readonly map: HTMLCanvasElement;
+  /** Ground heights for shaders. Multiply world x or z by the scale and add a half to look one up. */
+  readonly heightMap: THREE.DataTexture;
+  readonly heightMapScale = CELLS / (CELLS + 1) / WORLD_SIZE;
   private readonly heights = new Float32Array((CELLS + 1) ** 2);
 
-  /** @param townGround plaza color per slot */
-  constructor(townGround: readonly RGB[], anisotropy: number) {
+  /** @param townGround ground per slot */
+  constructor(private readonly townGround: readonly TownGround[], anisotropy: number) {
     const count = CELLS + 1;
     const positions = new Float32Array(count * count * 3);
     const uvs = new Float32Array(count * count * 2);
@@ -88,7 +104,17 @@ export class Terrain {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
 
-    this.map = this.paint(townGround);
+    this.heightMap = new THREE.DataTexture(
+      Uint16Array.from(this.heights, (height) => THREE.DataUtils.toHalfFloat(height)),
+      count,
+      count,
+      THREE.RedFormat,
+      THREE.HalfFloatType,
+    );
+    this.heightMap.magFilter = this.heightMap.minFilter = THREE.LinearFilter;
+    this.heightMap.needsUpdate = true;
+
+    this.map = this.paint();
     const texture = new THREE.CanvasTexture(this.map);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = anisotropy;
@@ -123,38 +149,76 @@ export class Terrain {
     return bottomRight + (bottomLeft - bottomRight) * (1 - tx) + (topRight - bottomRight) * (1 - tz);
   }
 
-  private paint(townGround: readonly RGB[]): HTMLCanvasElement {
+  private paint(): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = TEXTURE_SIZE;
     const context = canvas.getContext("2d")!;
     const image = context.createImageData(TEXTURE_SIZE, TEXTURE_SIZE);
+    const { data } = image;
     for (let row = 0; row < TEXTURE_SIZE; row++) {
       for (let col = 0; col < TEXTURE_SIZE; col++) {
         const x = ((col + 0.5) / TEXTURE_SIZE) * WORLD_SIZE - HALF;
         const z = ((row + 0.5) / TEXTURE_SIZE) * WORLD_SIZE - HALF;
-        const [r, g, b] = this.colorAt(x, z, townGround);
+        const color = x * x + z * z > SHORE_LIMIT ** 2 ? SEABED : this.colorAt(x, z);
         const i = (row * TEXTURE_SIZE + col) * 4;
-        image.data[i] = r;
-        image.data[i + 1] = g;
-        image.data[i + 2] = b;
-        image.data[i + 3] = 255;
+        data[i] = color[0];
+        data[i + 1] = color[1];
+        data[i + 2] = color[2];
+        data[i + 3] = 255;
       }
     }
     context.putImageData(image, 0, 0);
     return canvas;
   }
 
-  private colorAt(x: number, z: number, townGround: readonly RGB[]): RGB {
+  /** Ground color as RGB bytes. */
+  colorAt(x: number, z: number): RGB {
     const height = this.heightAt(x, z);
     if (height < -0.6) return SEABED;
     const patches = noise(x * 0.12, z * 0.12);
-    const speckle = (noise(x * 1.7, z * 1.7) - 0.5) * 10;
-    let color = mix(GRASS, GRASS_DARK, smoothstep(patches, 0.35, 0.7));
-    color = mix(color, HILLTOP, smoothstep(height, 5, 9));
-    color = mix(SAND, color, smoothstep(height + patches * 0.5, 1.45, 1.75));
-    const ragged = (patches - 0.5) * 0.8;
-    color = mix(PATH, color, smoothstep(pathDistance(x, z) + ragged, -0.2, 0.3));
-    color = mix(townGround[nearestSlot(x, z)], color, smoothstep(townDistance(x, z) + ragged, -0.2, 0.3));
+    const fine = noise(x * 1.7, z * 1.7) * 0.6 + noise(x * 5.1, z * 5.1) * 0.4;
+    const speckle = (fine - 0.5) * 16;
+    let color = mix(GRASS, GRASS_DARK, smoothstep(patches + (fine - 0.5) * 0.35, 0.35, 0.7));
+    if (height > 5) color = mix(color, HILLTOP, smoothstep(height, 5, 9));
+    if (height < 2) {
+      const sand = mix(WET_SAND, SAND, smoothstep(height + (fine - 0.5) * 0.15, 0.1, 0.4));
+      color = mix(sand, color, smoothstep(height + patches * 0.5 + (fine - 0.5) * 0.3, 1.5, 1.7));
+    }
+    const nearPath = pathDistance(x, z);
+    const nearTown = townDistance(x, z);
+    // Most of the island is open ground, so leaving early here halves the time it takes to paint.
+    if (Math.min(nearPath, nearTown) > 1.7) return [color[0] + speckle, color[1] + speckle, color[2] + speckle];
+
+    const ragged = (patches - 0.5) * 0.8 + (fine - 0.5) * 0.5;
+    const toPath = nearPath + ragged;
+    const fromHub = Math.hypot(x, z);
+    const path = fromHub < HUB_RADIUS - 0.4 ? paving(HUB, x, z) : PATH;
+    // Grass darkens slightly where it meets a path or square, which makes the edge read clearly.
+    const slot = nearestSlot(x, z);
+    const toTown = nearTown + ragged * 0.4;
+    const rim = 1 - 0.13 * (1 - smoothstep(Math.min(toPath, toTown), 0.1, 0.9));
+    color = [color[0] * rim, color[1] * rim, color[2] * rim];
+    color = mix(path, color, smoothstep(toPath, -0.1, 0.15));
+
+    const { color: ground, paved } = this.townGround[slot];
+    const center = slotCenter(slot);
+    const square = paved ? paving(ground, x - center.x, z - center.z) : ground;
+    color = mix(square, color, smoothstep(toTown, -0.08, 0.08));
     return [color[0] + speckle, color[1] + speckle, color[2] + speckle];
   }
+}
+
+/** Rings of paving stones around the center of a square. */
+function paving(color: RGB, x: number, z: number): RGB {
+  const width = 1.9;
+  const radius = Math.hypot(x, z);
+  const ring = Math.floor(radius / width);
+  const stones = Math.max(1, Math.round((ring + 0.5) * 5));
+  const around = (Math.atan2(x, z) / (Math.PI * 2) + 0.5) * stones + (ring % 2) * 0.5;
+  const alongRing = (Math.abs((around % 1) - 0.5) * 2 * Math.PI * Math.max(radius, 0.5)) / stones;
+  const acrossRing = Math.abs((radius / width) % 1 - 0.5) * width;
+  const toJoint = Math.min(width / 2 - acrossRing, (Math.PI * Math.max(radius, 0.5)) / stones - alongRing);
+  const tint = 0.95 + noise(ring * 7.7, (Math.floor(around) % stones) * 3.3) * 0.1;
+  const joint = 0.84 + 0.16 * smoothstep(toJoint, 0.03, 0.14);
+  return [color[0] * tint * joint, color[1] * tint * joint, color[2] * tint * joint];
 }

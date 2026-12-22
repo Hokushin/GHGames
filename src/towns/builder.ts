@@ -54,7 +54,11 @@ export class TownBuilder {
     this.sculpt.at(0, 0, z);
     for (const x of [-5, 5]) {
       this.sculpt.box(0xf4efe6, [0.9, 9, 0.9], x, 4.5, 0).box(color, [1.2, 0.4, 1.2], x, 9.2, 0).ball(color, 0.5, x, 9.8, 0);
-      this.solid(x, z, 0.7);
+      this.sculpt.box(0xd8d2c5, [1.4, 0.7, 1.4], x, 0.35, 0);
+      for (const [dx, dz] of [[-0.55, 0.6], [0.55, 0.6], [0.6, -0.5], [-0.6, -0.5]]) {
+        this.sculpt.ball(0x57a550, 0.3, x + dx, 0.75, dz).ball(color, 0.13, x + dx, 1.05, dz + 0.1);
+      }
+      this.solid(x, z, 0.95);
     }
     this.sculpt.box(color, [10, 2, 0.4], 0, 7.9, 0).at(0, 0, 0);
     for (const side of [0, 1]) {

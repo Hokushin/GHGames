@@ -31,9 +31,11 @@ export class Pet {
 
   constructor(readonly kind: PetKind) {
     const look = LOOKS[kind];
-    const body = new Sculpt()
+    const body = new Sculpt(true)
       .add(capsule(0.4, 0.75), look.coat, 0, 0, 0, { rotation: [Math.PI / 2, 0, 0] })
-      .ball(look.belly, 0.33, 0, -0.1, 0.34, { scale: [0.95, 0.95, 1.2] })
+      .ball(look.coat, 0.43, 0, 0.02, 0.3, { scale: [0.96, 1, 0.9] })
+      .ball(look.coat, 0.42, 0, 0.01, -0.36, { scale: [1.02, 1, 0.95] })
+      .ball(look.belly, 0.36, 0, -0.1, 0.42, { scale: [0.86, 0.95, 0.95] })
       .add(new THREE.TorusGeometry(0.3, 0.06, 8, 20), kind === "cat" ? 0x3aa6d8 : 0xe5484d, 0, 0.26, 0.56, { rotation: [-0.7, 0, 0] })
       .ball(0xffd23f, 0.08, 0, 0.02, 0.83);
     if (kind === "cat") {
@@ -43,7 +45,7 @@ export class Pet {
     } else {
       body.ball(look.accent, 0.3, 0.12, 0.16, -0.22, { scale: [1, 0.9, 1.1] });
     }
-    const torso = body.mesh(true);
+    const torso = body.mesh();
 
     const { head, eyes } = kind === "cat" ? catHead(look) : dogHead(look);
     this.head = head;
@@ -60,10 +62,13 @@ export class Pet {
       [-0.22, -0.45],
       [0.22, -0.45],
     ].map(([x, z]) => {
-      const leg = new Sculpt()
+      const leg = new Sculpt(true)
         .add(capsule(0.12, 0.34), look.coat, 0, -0.26, 0)
-        .ball(look.belly, 0.14, 0, -0.52, 0.04, { scale: [1, 0.75, 1.2] })
-        .mesh(true);
+        .ball(look.coat, 0.19, 0, -0.06, z < 0 ? -0.04 : 0, { scale: [0.8, 1.15, 1.1] })
+        .ball(look.belly, 0.155, 0, -0.52, 0.05, { scale: [1, 0.72, 1.25] })
+        .ball(look.accent, 0.03, -0.05, -0.51, 0.235, { scale: [0.5, 1.2, 0.6] })
+        .ball(look.accent, 0.03, 0.05, -0.51, 0.235, { scale: [0.5, 1.2, 0.6] })
+        .mesh();
       leg.position.set(x, HIP_HEIGHT, z);
       return leg;
     });
@@ -116,51 +121,59 @@ export class Pet {
 }
 
 function eyePair(x: number, y: number, z: number, radius: number, iris: number): THREE.Mesh {
-  const eyes = new Sculpt();
+  const eyes = new Sculpt(true);
   for (const side of [-1, 1]) {
     eyes
       .ball(iris, radius, side * x, 0, z, { scale: [1, 1.15, 0.5] })
       .ball(DARK, radius * 0.72, side * x, 0, z + radius * 0.3, { scale: [0.8, 1.2, 0.5] })
       .ball(0xffffff, radius * 0.24, side * x + radius * 0.22, radius * 0.4, z + radius * 0.68);
   }
-  const mesh = eyes.mesh(true);
+  const mesh = eyes.mesh();
   mesh.position.y = y;
   return mesh;
 }
 
 function catHead({ coat, belly, accent }: Look): { head: THREE.Mesh; eyes: THREE.Mesh } {
-  const head = new Sculpt()
-    .ball(coat, 0.44, 0, 0, 0, { scale: [1.08, 0.95, 0.95] })
+  const head = new Sculpt(true)
+    .ball(coat, 0.46, 0, 0, 0, { scale: [1.1, 0.94, 0.94] })
+    .ball(coat, 0.24, -0.27, -0.12, 0.1, { scale: [1.05, 0.9, 1] }) // cheeks
+    .ball(coat, 0.24, 0.27, -0.12, 0.1, { scale: [1.05, 0.9, 1] })
+    .ball(0xf5a08c, 0.07, -0.33, -0.1, 0.31, { scale: [1, 0.6, 0.4] }) // blush
+    .ball(0xf5a08c, 0.07, 0.33, -0.1, 0.31, { scale: [1, 0.6, 0.4] })
+    .ball(belly, 0.1, 0, -0.24, 0.32)
     .ball(belly, 0.15, -0.1, -0.13, 0.35, { scale: [1, 0.8, 0.8] })
     .ball(belly, 0.15, 0.1, -0.13, 0.35, { scale: [1, 0.8, 0.8] })
     .ball(0xf27d8d, 0.055, 0, -0.05, 0.48);
   for (const side of [-1, 1]) {
     head
-      .add(new THREE.ConeGeometry(0.17, 0.36, 4), coat, side * 0.26, 0.45, 0, { rotation: [0, Math.PI / 4, -side * 0.25], scale: [1, 1, 0.7] })
-      .add(new THREE.ConeGeometry(0.1, 0.24, 4), 0xf7b0b5, side * 0.255, 0.43, 0.06, { rotation: [0, Math.PI / 4, -side * 0.25], scale: [1, 1, 0.7] })
+      .add(new THREE.ConeGeometry(0.19, 0.4, 14), coat, side * 0.26, 0.45, 0, { rotation: [0, 0, -side * 0.28], scale: [1, 1, 0.55] })
+      .add(new THREE.ConeGeometry(0.12, 0.27, 14), 0xf7b0b5, side * 0.255, 0.42, 0.055, { rotation: [0, 0, -side * 0.28], scale: [1, 1, 0.55] })
       .box(accent, [0.05, 0.16, 0.04], side * 0.09, 0.32, 0.29, { rotation: [-0.75, 0, 0] });
     for (const tilt of [-0.12, 0.08]) {
       head.box(0xffffff, [0.34, 0.012, 0.012], side * 0.36, -0.12 + tilt * 0.5, 0.36, { rotation: [0, side * 0.35, side * tilt] });
     }
   }
-  return { head: head.mesh(true), eyes: eyePair(0.17, 0.06, 0.38, 0.1, 0x9bdc5a) };
+  return { head: head.mesh(), eyes: eyePair(0.18, 0.05, 0.38, 0.115, 0x9bdc5a) };
 }
 
 function dogHead({ coat, belly, accent }: Look): { head: THREE.Mesh; eyes: THREE.Mesh } {
-  const head = new Sculpt()
-    .ball(coat, 0.42, 0, 0, 0, { scale: [1, 0.98, 0.98] })
+  const head = new Sculpt(true)
+    .ball(coat, 0.44, 0, 0, 0, { scale: [1.02, 0.97, 0.97] })
+    .ball(coat, 0.22, -0.22, -0.14, 0.14)
+    .ball(coat, 0.22, 0.22, -0.14, 0.14)
     .add(capsule(0.18, 0.2), belly, 0, -0.13, 0.42, { rotation: [Math.PI / 2, 0, 0], scale: [1.1, 1, 0.9] })
-    .ball(DARK, 0.09, 0, -0.03, 0.7, { scale: [1.2, 0.85, 0.8] })
+    .ball(DARK, 0.095, 0, -0.03, 0.7, { scale: [1.25, 0.85, 0.8] })
+    .ball(0xffffff, 0.022, 0.035, 0.015, 0.77)
     .ball(belly, 0.13, 0, 0.27, 0.27, { scale: [0.6, 1.3, 0.6] })
     .ball(0xf27d8d, 0.09, 0, -0.29, 0.55, { scale: [0.8, 0.35, 1.4], rotation: [0.35, 0, 0] });
   for (const side of [-1, 1]) {
     head.add(capsule(0.13, 0.28), accent, side * 0.42, 0.04, -0.03, { rotation: [0, 0, side * 0.22], scale: [0.55, 1, 1.15] });
   }
-  return { head: head.mesh(true), eyes: eyePair(0.17, 0.1, 0.36, 0.085, 0xffffff) };
+  return { head: head.mesh(), eyes: eyePair(0.18, 0.1, 0.375, 0.1, 0xffffff) };
 }
 
 function catTail({ coat, accent }: Look): THREE.Mesh {
-  const tail = new Sculpt();
+  const tail = new Sculpt(true);
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0.1),
     new THREE.Vector3(0, 0.12, -0.25),
@@ -171,12 +184,12 @@ function catTail({ coat, accent }: Look): THREE.Mesh {
   return tail
     .add(new THREE.TubeGeometry(curve, 18, 0.085, 8), coat, 0, 0, 0)
     .ball(accent, 0.11, 0, 1, -0.45)
-    .mesh(true);
+    .mesh();
 }
 
 function dogTail({ coat, belly }: Look): THREE.Mesh {
-  return new Sculpt()
+  return new Sculpt(true)
     .add(new THREE.ConeGeometry(0.12, 0.65, 10), coat, 0, 0.26, -0.16, { rotation: [-0.6, 0, 0] })
     .ball(belly, 0.075, 0, 0.5, -0.33)
-    .mesh(true);
+    .mesh();
 }
