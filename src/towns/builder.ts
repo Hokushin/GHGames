@@ -36,13 +36,26 @@ export class TownBuilder {
     this.colliders.add(this.center.x + x * cos + z * sin, this.center.z - x * sin + z * cos, radius);
   }
 
-  /** Calls `build` for each house spot, with the sculpt origin moved there and +Z facing the center. */
-  houses(radius: number, build: (sculpt: Sculpt, index: number) => void): void {
+  /**
+   * Calls `build` for each house spot, with the sculpt origin moved there and +Z facing the center.
+   * `place` puts a separate object, such as a sign, at a position relative to the same spot.
+   */
+  houses(
+    radius: number,
+    build: (sculpt: Sculpt, index: number, place: (object: THREE.Object3D, x: number, y: number, z: number) => void) => void,
+  ): void {
     HOUSE_ANGLES.forEach((angle, index) => {
       const x = Math.sin(angle) * HOUSE_DISTANCE;
       const z = Math.cos(angle) * HOUSE_DISTANCE;
       this.sculpt.at(x, 0, z, angle + Math.PI);
-      build(this.sculpt, index);
+      const spot = new THREE.Group();
+      spot.position.set(x, 0, z);
+      spot.rotation.y = angle + Math.PI;
+      build(this.sculpt, index, (object, ox, oy, oz) => {
+        object.position.set(ox, oy, oz);
+        spot.add(object);
+      });
+      if (spot.children.length > 0) this.group.add(spot);
       this.solid(x, z, radius);
     });
     this.sculpt.at(0, 0, 0);

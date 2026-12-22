@@ -54,3 +54,61 @@ export function pointerIn(canvas: HTMLCanvasElement, event: PointerEvent, width:
   const scale = width / bounds.width;
   return { x: (event.clientX - bounds.left) * scale, y: (event.clientY - bounds.top) * scale };
 }
+
+/** A row of choices of which one is active. */
+export class Choices<T extends string> {
+  readonly root = el("div", "look-switch");
+  private readonly buttons = new Map<T, HTMLButtonElement>();
+
+  constructor(label: string, options: readonly (readonly [id: T, text: string])[], onPick: (id: T) => void) {
+    this.root.setAttribute("role", "group");
+    this.root.setAttribute("aria-label", label);
+    for (const [id, text] of options) {
+      const option = button(text, "", () => onPick(id));
+      option.addEventListener("mousedown", (event) => event.preventDefault()); // keeps the keyboard with the board
+      this.buttons.set(id, option);
+      this.root.append(option);
+    }
+  }
+
+  show(active: T): void {
+    for (const [id, option] of this.buttons) option.setAttribute("aria-pressed", String(id === active));
+  }
+}
+
+export function clockText(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** Counts seconds of play. Stands still while the page is hidden. */
+export class Stopwatch {
+  seconds = 0;
+  running = false;
+  private readonly timer: number;
+
+  constructor(onTick: (seconds: number) => void) {
+    this.timer = window.setInterval(() => {
+      if (!this.running || document.hidden) return;
+      this.seconds++;
+      onTick(this.seconds);
+    }, 1000);
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
+  }
+}
+
+/** Saves `seconds` if it beats the fastest time so far. Returns whether it did. */
+export function recordFastest(key: string, seconds: number): boolean {
+  const fastest = load<number | null>(`fastest:${key}`, null);
+  if (fastest !== null && fastest <= seconds) return false;
+  save(`fastest:${key}`, seconds);
+  return true;
+}
+
+export function fastestText(key: string): string {
+  const fastest = load<number | null>(`fastest:${key}`, null);
+  return fastest === null ? "–" : clockText(fastest);
+}

@@ -197,6 +197,27 @@ export const RECIPES = {
     if (level > 4) voice.noise({ filter: "lowpass", color: [500, 1100, 300], length, gain: 0.16, attack: 0.08, hold: length * 0.4 });
   },
 
+  // 2048
+  slide: (voice) => voice.noise({ filter: "bandpass", color: [500, 1100], length: 0.09, gain: 0.1, attack: 0.02 }),
+
+  // Minesweeper
+  dig: (voice) => {
+    voice.noise({ filter: "bandpass", color: [1300 * vary(0.3), 600], length: 0.06, gain: 0.16 });
+    voice.tone({ pitch: [300 * vary(0.1), 200], length: 0.05, gain: 0.1, wave: "triangle" });
+  },
+  sweep: (voice) => {
+    voice.noise({ filter: "bandpass", color: [500, 2600], length: 0.28, gain: 0.14, attack: 0.05 });
+    [0, 1, 2].forEach((step, i) => chime(voice, note(step, 523), i * 0.05, 0.2, 0.06));
+  },
+  flag: (voice) => voice.tone({ pitch: [440, 880], length: 0.08, gain: 0.12, wave: "triangle" }),
+  boom: (voice) => {
+    voice.noise({ filter: "lowpass", color: [1800, 120], length: 0.9, gain: 0.5, attack: 0.01 });
+    voice.tone({ pitch: [130, 32], length: 0.7, gain: 0.45 });
+  },
+
+  // Snake
+  munch: (voice, level) => voice.tone({ pitch: [420 + level * 40, 760 + level * 60], length: 0.055, gain: 0.07, wave: "triangle" }),
+
   // Block Blast
   pick: (voice) => voice.tone({ pitch: [420, 640], length: 0.06, gain: 0.1, wave: "triangle" }),
   place: (voice) => {

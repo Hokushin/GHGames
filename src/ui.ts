@@ -72,7 +72,7 @@ export class UI {
     this.prompt.hidden = !town;
     if (!town) return;
     this.prompt.replaceChildren(el("kbd", "keys-only", "E"), ` Play ${town.gameTitle}`);
-    if (best > 0) this.prompt.append(el("small", "", `Best ${best.toLocaleString()}`));
+    if (best > 0) this.prompt.append(el("small", "", `${town.bestLabel ?? "Best"} ${best.toLocaleString()}`));
   }
 
   announce(text: string): void {
@@ -110,7 +110,7 @@ export class UI {
       context.strokeStyle = "#ffffff";
       context.stroke();
       context.fillStyle = town.textColor;
-      context.fillText(town.name[0], at(center.x), at(center.z) + 2);
+      context.fillText(town.badge, at(center.x), at(center.z) + 2);
     }
   }
 
@@ -171,7 +171,7 @@ export class UI {
       const leave = button("Leave", "leave", () => close());
       const dialog = el(
         "section",
-        "game-window",
+        town.wide ? "game-window wide" : "game-window",
         el("header", "", el("h2", "", town.gameTitle), el("div", "", audioButtons(), leave)),
         el("p", "help", town.help),
         body,
