@@ -1,14 +1,14 @@
 # Puzzle Island: handover
 
-Status on 23 December 2026, at commit `5dd4736`.
+Status on 23 December 2026, at commit `2ca1955`.
 
 ## Where it stands
 
 Puzzle Island is a browser game: a 3D island you explore as a cat or dog, where each town is a different game. Seven
 towns are finished and playable, and one plot is still empty. All 19 rule tests pass and the production build works.
 
-It exists only on this PC. There is no GitHub repository or other backup, and it has not been published. It has not
-been tried on a real phone.
+The code is in a public GitHub repository, https://github.com/Hokushin/GHGames. The game itself has not been published
+as a playable site, and it has not been tried on a real phone.
 
 ## Running it
 
@@ -69,8 +69,8 @@ From `G:\LLM\GHGames`:
   not used. Neither was downloaded.
 - **Sound and music:** the generated versions were approved. Free recordings remain an option for the animal voices.
 - **Fruit Merge:** fruit and dinosaurs are both kept, with a switch.
-- **Git:** commits go to `main` under the name Hokushin, set for this project only. The email address is recorded in
-  every commit and would be visible in a public repository.
+- **Git:** commits go to `main` under the name Hokushin, set for this project only. Commits use a GitHub
+  no-reply email address, also set for this project only, because the repository is public.
 
 ## Not checked yet
 
@@ -84,15 +84,13 @@ From `G:\LLM\GHGames`:
 ## Before publishing
 
 - Rename Wordle and Block Blast, which are other companies' names. Check 2048, Fruit Merge and Snake Arena too.
-- Decide whether to use a private GitHub email address before the first upload.
 - Keep the MIT license notice in `src/games/wordle/dictionary.ts`.
 
 ## Suggested next steps
 
-1. Create a private GitHub repository and upload the project, so there is a backup.
-2. Play it on a phone and fix what feels slow, small or awkward.
-3. Fill slot 0, or enlarge the island to 12 plots. The larger size was tried and worked, before the newest art and towns.
-4. Rename the trademarked games, then choose where to publish.
+1. Play it on a phone and fix what feels slow, small or awkward.
+2. Fill slot 0, or enlarge the island to 12 plots. The larger size was tried and worked, before the newest art and towns.
+3. Rename the trademarked games, then choose where to publish.
 
 Online multiplayer for Snake would need a server, so treat it as a separate project.
 
