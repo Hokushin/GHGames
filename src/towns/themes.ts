@@ -13,9 +13,9 @@ export function buildWordTown(town: TownBuilder): void {
   town.houses(2.9, (sculpt, i) =>
     cottage(sculpt, [0xfaf3e3, 0xe9f1e4, 0xf6ead0][i % 3], [0x5fa858, 0xd9a93a, 0x7f8790][i % 3], [0xff6f91, 0xffffff, 0xffd23f][i % 3]),
   );
-  [..."WORDLE"].forEach((letter, i) => {
-    const tile = letterTile(letter, 2.3, [green, yellow, green, gray, yellow, green][i]);
-    const x = (i - 2.5) * 2.5;
+  [..."WORDS"].forEach((letter, i) => {
+    const tile = letterTile(letter, 2.3, [green, yellow, green, gray, yellow][i]);
+    const x = (i - 2) * 2.5;
     tile.position.set(x, 1.75, -11);
     town.group.add(tile);
     town.sculpt.box(0xe5e0d5, [2.4, 0.6, 2], x, 0.3, -11);

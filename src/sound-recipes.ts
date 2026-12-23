@@ -173,7 +173,7 @@ export const RECIPES = {
   win: (voice) => [0, 1, 2, 3, 5].forEach((step, i) => chime(voice, note(step, 523), i * 0.1, i === 4 ? 1.1 : 0.4, 0.14)),
   lose: (voice) => [392, 349, 311, 233].forEach((hz, i) => voice.tone({ pitch: [hz, hz * 0.97], at: i * 0.17, length: i === 3 ? 0.8 : 0.28, gain: 0.16, wave: "triangle" })),
 
-  // Wordle
+  // Word Guess
   type: (voice) => voice.tone({ pitch: [560 * vary(0.08), 430], length: 0.045, gain: 0.12, wave: "triangle" }),
   erase: (voice) => voice.tone({ pitch: [380, 300], length: 0.05, gain: 0.1, wave: "triangle" }),
   absent: (voice) => voice.tone({ pitch: [220, 190], length: 0.13, gain: 0.16, wave: "triangle" }),
@@ -218,7 +218,7 @@ export const RECIPES = {
   // Snake
   munch: (voice, level) => voice.tone({ pitch: [420 + level * 40, 760 + level * 60], length: 0.055, gain: 0.07, wave: "triangle" }),
 
-  // Block Blast
+  // Block Puzzle
   pick: (voice) => voice.tone({ pitch: [420, 640], length: 0.06, gain: 0.1, wave: "triangle" }),
   place: (voice) => {
     voice.tone({ pitch: [240, 130], length: 0.09, gain: 0.26 });

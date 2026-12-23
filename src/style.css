@@ -390,25 +390,25 @@ body:not(.sound-off) .sound .cross {
   font-size: 14px;
 }
 
-.wordle-message {
+.word-guess-message {
   height: 22px;
   text-align: center;
   font-weight: 700;
 }
 
-.wordle-board {
+.word-guess-board {
   display: grid;
   gap: 5px;
   margin: 4px 0 12px;
 }
 
-.wordle-board > div {
+.word-guess-board > div {
   display: grid;
   grid-template-columns: repeat(5, clamp(30px, calc((100dvh - 440px) / 6), 56px));
   gap: 5px;
 }
 
-.wordle-board span {
+.word-guess-board span {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
@@ -419,22 +419,22 @@ body:not(.sound-off) .sound .cross {
   text-transform: uppercase;
 }
 
-.wordle-board .filled {
+.word-guess-board .filled {
   border-color: #8d8a80;
 }
 
-.wordle-keys {
+.word-guess-keys {
   display: grid;
   gap: 6px;
 }
 
-.wordle-keys div {
+.word-guess-keys div {
   display: flex;
   justify-content: center;
   gap: 5px;
 }
 
-.wordle-keys button {
+.word-guess-keys button {
   flex: 1;
   max-width: 40px;
   height: 46px;
@@ -443,26 +443,26 @@ body:not(.sound-off) .sound .cross {
   text-transform: uppercase;
 }
 
-.wordle-keys .wide {
+.word-guess-keys .wide {
   max-width: 64px;
   flex: 1.6;
   font-size: 14px;
 }
 
-.wordle [data-mark] {
+.word-guess [data-mark] {
   color: #fff;
   border-color: transparent;
 }
 
-.wordle [data-mark="correct"] {
+.word-guess [data-mark="correct"] {
   background: #468a42;
 }
 
-.wordle [data-mark="present"] {
+.word-guess [data-mark="present"] {
   background: #a67c12;
 }
 
-.wordle [data-mark="absent"] {
+.word-guess [data-mark="absent"] {
   background: #6d7278;
 }
 
@@ -939,7 +939,7 @@ body:not(.touch) .touch-controls {
   }
 
   .canvas-game,
-  .wordle {
+  .word-guess {
     display: grid;
     align-content: center;
     gap: 6px 18px;
@@ -951,13 +951,13 @@ body:not(.touch) .touch-controls {
   }
 
   .canvas-game > *,
-  .wordle > * {
+  .word-guess > * {
     grid-column: 2;
     margin: 0;
   }
 
   .canvas-game > .stage,
-  .wordle > .stage {
+  .word-guess > .stage {
     grid-column: 1;
     grid-row: 1 / span 6;
     align-self: center;
@@ -985,23 +985,23 @@ body:not(.touch) .touch-controls {
     flex-wrap: wrap;
   }
 
-  .wordle {
+  .word-guess {
     grid-template-columns: auto minmax(0, 420px);
   }
 
-  .wordle-board {
+  .word-guess-board {
     margin: 0;
   }
 
-  .wordle-board > div {
+  .word-guess-board > div {
     grid-template-columns: repeat(5, calc((100dvh - 105px) / 6));
   }
 
-  .wordle-board span {
+  .word-guess-board span {
     font-size: 20px;
   }
 
-  .wordle-keys button {
+  .word-guess-keys button {
     height: 42px;
   }
 }

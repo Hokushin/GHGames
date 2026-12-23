@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BlockBoard, SIZE, type Piece } from "../src/games/block-blast/logic.ts";
+import { BlockBoard, SIZE, type Piece } from "../src/games/block-puzzle/logic.ts";
 import { FruitBox, HEIGHT, LINE_Y, makeFruit, RADII, WIDTH } from "../src/games/fruit-merge/logic.ts";
-import { ANSWERS } from "../src/games/wordle/answers.ts";
-import { DICTIONARY } from "../src/games/wordle/dictionary.ts";
-import { letterMarks, scoreGuess } from "../src/games/wordle/logic.ts";
+import { ANSWERS } from "../src/games/word-guess/answers.ts";
+import { DICTIONARY } from "../src/games/word-guess/dictionary.ts";
+import { letterMarks, scoreGuess } from "../src/games/word-guess/logic.ts";
 import { seededRandom } from "../src/world/random.ts";
 
 const marks = (guess: string, answer: string): string =>
   scoreGuess(guess, answer).map((mark) => mark[0]).join("");
 
-test("wordle: marks repeated letters only as often as the answer has them", () => {
+test("word guess: marks repeated letters only as often as the answer has them", () => {
   assert.equal(marks("crane", "crane"), "ccccc");
   assert.equal(marks("speed", "erase"), "pappa");
   assert.equal(marks("allow", "lemon"), "apaca");
@@ -18,7 +18,7 @@ test("wordle: marks repeated letters only as often as the answer has them", () =
   assert.equal(letterMarks(["eerie"], "there").get("e"), "correct");
 });
 
-test("wordle: answers are unique words the game accepts", () => {
+test("word guess: answers are unique words the game accepts", () => {
   assert.equal(new Set(ANSWERS).size, ANSWERS.length);
   assert.ok(ANSWERS.length > 600);
   assert.deepEqual(ANSWERS.filter((word) => !DICTIONARY.has(word)), []);

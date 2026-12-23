@@ -66,7 +66,7 @@ export function mount(root: HTMLElement): () => void {
 
   const refresh = (): void => {
     scores.set("Score", board.score);
-    scores.set("Best", recordBest("block-blast", board.score));
+    scores.set("Best", recordBest("block-puzzle", board.score));
     scores.set("Combo", board.streak > 1 ? `×${board.streak}` : "–");
     const { grid, tray, score, streak } = board;
     save("blocks:game", board.over ? null : { grid, tray, score, streak, bestBefore });
@@ -78,7 +78,7 @@ export function mount(root: HTMLElement): () => void {
     drag = null;
     fades = [];
     board = new BlockBoard(saved ?? {});
-    bestBefore = saved?.bestBefore ?? load("best:block-blast", 0);
+    bestBefore = saved?.bestBefore ?? load("best:block-puzzle", 0);
     refresh();
   };
 

@@ -35,8 +35,8 @@ From `G:\LLM\GHGames`:
 | 1 | Sudoku Town | Sudoku | Three levels, one solution each, pencil notes |
 | 2 | 2048 Town | 2048 | Continues past 2048 |
 | 3 | Fruit Town | Fruit Merge | Switch between fruit and 11 dinosaurs |
-| 4 | Wordle Town | Wordle | Unlimited rounds, win and streak stats |
-| 5 | Block Town | Block Blast | Combo scoring |
+| 4 | Word Town | Word Guess | Unlimited rounds, win and streak stats |
+| 5 | Block Town | Block Puzzle | Combo scoring |
 | 6 | Mine Town | Minesweeper | Three levels, first dig is always safe |
 | 7 | Snake Town | Snake Arena | 11 computer rivals, no online play |
 
@@ -69,6 +69,8 @@ From `G:\LLM\GHGames`:
   not used. Neither was downloaded.
 - **Sound and music:** the generated versions were approved. Free recordings remain an option for the animal voices.
 - **Fruit Merge:** fruit and dinosaurs are both kept, with a switch.
+- **Names:** the word and block games are called Word Guess and Block Puzzle, to avoid other companies' names.
+  `src/storage.ts` moves scores saved under the old names.
 - **Git:** commits go to `main` under the name Hokushin, set for this project only. Commits use a GitHub
   no-reply email address, also set for this project only, because the repository is public.
 
@@ -83,14 +85,14 @@ From `G:\LLM\GHGames`:
 
 ## Before publishing
 
-- Rename Wordle and Block Blast, which are other companies' names. Check 2048, Fruit Merge and Snake Arena too.
-- Keep the MIT license notice in `src/games/wordle/dictionary.ts`.
+- Check whether the names 2048, Fruit Merge and Snake Arena are safe to use.
+- Keep the MIT license notice in `src/games/word-guess/dictionary.ts`.
 
 ## Suggested next steps
 
 1. Play it on a phone and fix what feels slow, small or awkward.
 2. Fill slot 0, or enlarge the island to 12 plots. The larger size was tried and worked, before the newest art and towns.
-3. Rename the trademarked games, then choose where to publish.
+3. Check the remaining game names, then choose where to publish.
 
 Online multiplayer for Snake would need a server, so treat it as a separate project.
 

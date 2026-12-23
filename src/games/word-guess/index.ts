@@ -27,12 +27,12 @@ export function mount(root: HTMLElement): () => void {
   };
 
   const scores = new ScoreBar("Played", "Won", "Streak", "Best streak");
-  const message = el("div", "wordle-message");
+  const message = el("div", "word-guess-message");
   message.setAttribute("role", "status");
-  const board = el("div", "wordle-board");
-  const keyboard = el("div", "wordle-keys");
+  const board = el("div", "word-guess-board");
+  const keyboard = el("div", "word-guess-keys");
   const stage = el("div", "stage", board);
-  root.append(el("div", "wordle", scores.root, message, stage, keyboard));
+  root.append(el("div", "word-guess", scores.root, message, stage, keyboard));
 
   const keys = new Map<string, HTMLButtonElement>();
   for (const row of KEY_ROWS) {
@@ -57,11 +57,11 @@ export function mount(root: HTMLElement): () => void {
   let result: HTMLElement | null = null;
 
   const showStats = (): void => {
-    const stats = load("wordle:stats", { played: 0, won: 0, streak: 0 });
+    const stats = load("word-guess:stats", { played: 0, won: 0, streak: 0 });
     scores.set("Played", stats.played);
     scores.set("Won", stats.won);
     scores.set("Streak", stats.streak);
-    scores.set("Best streak", load("best:wordle", 0));
+    scores.set("Best streak", load("best:word-guess", 0));
   };
 
   const say = (text: string): void => {
@@ -106,7 +106,7 @@ export function mount(root: HTMLElement): () => void {
     typed = "";
     guesses = saved?.guesses ?? [];
     answer = saved?.answer ?? pickAnswer();
-    save("wordle:game", { answer, guesses });
+    save("word-guess:game", { answer, guesses });
     board.replaceChildren(
       ...Array.from({ length: MAX_GUESSES }, () => el("div", "", ...Array.from({ length: WORD_LENGTH }, () => el("span")))),
     );
@@ -145,13 +145,13 @@ export function mount(root: HTMLElement): () => void {
     finished = won || guesses.length === MAX_GUESSES;
     // Saved before the reveal, so leaving mid-animation cannot lose or repeat a result.
     if (finished) {
-      const stats = load("wordle:stats", { played: 0, won: 0, streak: 0 });
+      const stats = load("word-guess:stats", { played: 0, won: 0, streak: 0 });
       const streak = won ? stats.streak + 1 : 0;
-      save("wordle:stats", { played: stats.played + 1, won: stats.won + Number(won), streak });
-      recordBest("wordle", streak);
-      save("wordle:game", null);
+      save("word-guess:stats", { played: stats.played + 1, won: stats.won + Number(won), streak });
+      recordBest("word-guess", streak);
+      save("word-guess:game", null);
     } else {
-      save("wordle:game", { answer, guesses });
+      save("word-guess:game", { answer, guesses });
     }
 
     busy = true;
@@ -192,7 +192,7 @@ export function mount(root: HTMLElement): () => void {
     press(event.key);
   };
   window.addEventListener("keydown", onKey);
-  start(load<Saved | null>("wordle:game", null));
+  start(load<Saved | null>("word-guess:game", null));
 
   return () => {
     window.removeEventListener("keydown", onKey);
@@ -202,9 +202,9 @@ export function mount(root: HTMLElement): () => void {
 
 /** A random answer that has not come up lately. */
 function pickAnswer(): string {
-  const recent = load<string[]>("wordle:recent", []);
+  const recent = load<string[]>("word-guess:recent", []);
   const fresh = ANSWERS.filter((word) => !recent.includes(word));
   const answer = fresh[Math.floor(Math.random() * fresh.length)];
-  save("wordle:recent", [...recent, answer].slice(-RECENT_LIMIT));
+  save("word-guess:recent", [...recent, answer].slice(-RECENT_LIMIT));
   return answer;
 }

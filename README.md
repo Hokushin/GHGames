@@ -38,5 +38,5 @@ All effects and music are generated in the browser, so there are no audio files.
 
 ## Credits
 
-`src/games/wordle/dictionary.ts` is derived from
+`src/games/word-guess/dictionary.ts` is derived from
 [an-array-of-english-words](https://github.com/words/an-array-of-english-words) (MIT).
