@@ -10,6 +10,11 @@ npm test         # game rules
 npm run build    # production files in dist/
 ```
 
+## Publishing
+
+Every push to `main` runs `.github/workflows/pages.yml`, which tests and builds the game and publishes it to
+https://hokushin.github.io/GHGames/. This needs **Settings > Pages > Source** set to **GitHub Actions** once.
+
 ## Adding a town
 
 The island has 8 plots. Any plot without a town shows a "coming soon" site.
@@ -39,4 +44,5 @@ All effects and music are generated in the browser, so there are no audio files.
 ## Credits
 
 `src/games/word-guess/dictionary.ts` is derived from
-[an-array-of-english-words](https://github.com/words/an-array-of-english-words) (MIT).
+[an-array-of-english-words](https://github.com/words/an-array-of-english-words) (MIT). The build drops license comments, so the notices for it and
+three.js are published in `public/licenses.txt`.

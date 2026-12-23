@@ -7,8 +7,9 @@ Status on 23 December 2026, at commit `2ca1955`.
 Puzzle Island is a browser game: a 3D island you explore as a cat or dog, where each town is a different game. Seven
 towns are finished and playable, and one plot is still empty. All 19 rule tests pass and the production build works.
 
-The code is in a public GitHub repository, https://github.com/Hokushin/GHGames. The game itself has not been published
-as a playable site, and it has not been tried on a real phone.
+The code is in a public GitHub repository, https://github.com/Hokushin/GHGames. Every push to `main`
+publishes the game to https://hokushin.github.io/GHGames/, once **Settings > Pages > Source** is set to **GitHub
+Actions**. It has not been tried on a real phone.
 
 ## Running it
 
@@ -83,16 +84,16 @@ From `G:\LLM\GHGames`:
 - **Island frame rate with all seven towns.** It held 144 fps with three. Since then only drawing time has been measured,
   at about 3 ms per frame on an RTX 3060 Ti.
 
-## Before publishing
+## Names and licenses
 
 - Check whether the names 2048, Fruit Merge and Snake Arena are safe to use.
-- Keep the MIT license notice in `src/games/word-guess/dictionary.ts`.
+- Keep the MIT license notices in `src/games/word-guess/dictionary.ts` and `public/licenses.txt`.
 
 ## Suggested next steps
 
 1. Play it on a phone and fix what feels slow, small or awkward.
 2. Fill slot 0, or enlarge the island to 12 plots. The larger size was tried and worked, before the newest art and towns.
-3. Check the remaining game names, then choose where to publish.
+3. Check the remaining game names.
 
 Online multiplayer for Snake would need a server, so treat it as a separate project.
 
