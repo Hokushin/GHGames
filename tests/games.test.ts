@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BlockBoard, SIZE, type Piece } from "../src/games/block-puzzle/logic.ts";
+import { SIZE as GRID, SnakeBoard } from "../src/games/classic-snake/logic.ts";
 import { FruitBox, HEIGHT, LINE_Y, makeFruit, RADII, WIDTH } from "../src/games/fruit-merge/logic.ts";
 import { ANSWERS } from "../src/games/word-guess/answers.ts";
 import { DICTIONARY } from "../src/games/word-guess/dictionary.ts";
@@ -100,4 +101,50 @@ test("blocks: the game ends only when nothing left fits", () => {
   for (let seed = 0; seed < 50; seed++) {
     assert.equal(new BlockBoard({ grid }, seededRandom(seed)).over, false, "a fresh tray always has a move");
   }
+});
+
+test("classic snake: eating grows the snake and speeds it up", () => {
+  const board = new SnakeBoard({ body: [{ col: 5, row: 5 }, { col: 4, row: 5 }], heading: "right", food: { col: 6, row: 5 } });
+  const pace = board.pace;
+  assert.equal(board.step(), "ate");
+  assert.deepEqual(board.body, [{ col: 6, row: 5 }, { col: 5, row: 5 }, { col: 4, row: 5 }]);
+  assert.ok(board.pace < pace);
+  assert.ok(!board.body.some((cell) => cell.col === board.food!.col && cell.row === board.food!.row), "food grows on a free square");
+});
+
+test("classic snake: walls and its own body end the run, but the moving tail does not", () => {
+  const wall = new SnakeBoard({ body: [{ col: 0, row: 3 }, { col: 1, row: 3 }], heading: "left", food: { col: 9, row: 9 } });
+  assert.equal(wall.step(), "crashed");
+  assert.equal(wall.body[0].col, 0, "the snake stays on the board");
+
+  const square = [{ col: 5, row: 5 }, { col: 5, row: 6 }, { col: 6, row: 6 }, { col: 6, row: 5 }];
+  const chase = new SnakeBoard({ body: square, heading: "up", food: { col: 9, row: 9 } });
+  chase.turn("right");
+  assert.equal(chase.step(), "moved", "the tail has left that square");
+  const bite = new SnakeBoard({ body: [...square, { col: 7, row: 5 }], heading: "up", food: { col: 9, row: 9 } });
+  bite.turn("right");
+  assert.equal(bite.step(), "crashed");
+});
+
+test("classic snake: quick turns wait their turn, and reversing is ignored", () => {
+  const board = new SnakeBoard({ body: [{ col: 5, row: 5 }, { col: 4, row: 5 }], heading: "right", food: { col: 9, row: 9 } });
+  assert.equal(board.turn("left"), false);
+  assert.equal(board.turn("up"), true);
+  assert.equal(board.turn("down"), false, "compared with the turn that is waiting");
+  assert.equal(board.turn("left"), true);
+  board.step();
+  board.step();
+  assert.deepEqual(board.body[0], { col: 4, row: 4 });
+});
+
+test("classic snake: filling the board wins", () => {
+  // Back and forth over every row, with only the last square free
+  const path = Array.from({ length: GRID * GRID }, (_, i) => {
+    const row = Math.floor(i / GRID);
+    return { col: row % 2 ? GRID - 1 - (i % GRID) : i % GRID, row };
+  });
+  const [last, ...body] = path.reverse();
+  const board = new SnakeBoard({ body, heading: "left", food: last });
+  assert.equal(board.step(), "full");
+  assert.equal(board.food, null);
 });

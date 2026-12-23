@@ -4,8 +4,8 @@ Status on 23 December 2026, at commit `2ca1955`.
 
 ## Where it stands
 
-Puzzle Island is a browser game: a 3D island you explore as a cat or dog, where each town is a different game. Seven
-towns are finished and playable, and one plot is still empty. All 19 rule tests pass and the production build works.
+Puzzle Island is a browser game: a 3D island you explore as a cat or dog, where each town is a different game. All
+eight plots have a finished, playable town. All 23 rule tests pass and the production build works.
 
 The code is in a public GitHub repository, https://github.com/Hokushin/GHGames. Every push to `main`
 publishes the game to https://hokushin.github.io/GHGames/, once **Settings > Pages > Source** is set to **GitHub
@@ -32,7 +32,7 @@ From `G:\LLM\GHGames`:
 
 | Slot | Town | Game | Notes |
 |---|---|---|---|
-| 0 | none | none | Free. Shows a "New town coming soon" site |
+| 0 | Retro Town | Classic Snake | Grid Snake on an old green screen; speeds up as you eat |
 | 1 | Sudoku Town | Sudoku | Three levels, one solution each, pencil notes |
 | 2 | 2048 Town | 2048 | Continues past 2048 |
 | 3 | Fruit Town | Fruit Merge | Switch between fruit and 11 dinosaurs |
@@ -45,7 +45,7 @@ From `G:\LLM\GHGames`:
   when a finger is used and hide when a mouse is.
 - **Sound:** effects, nature sounds and music are all generated in code. Music (N) and sounds (M) switch separately.
 - **Saves:** kept in the browser's `localStorage`, under keys starting with `island:`. Best scores and unfinished games
-  are saved, except that every Snake run starts fresh. Clearing browser data erases them.
+  are saved, except that every run of either Snake game starts fresh. Clearing browser data erases them.
 
 ## Finding your way around the code
 
@@ -59,7 +59,7 @@ From `G:\LLM\GHGames`:
 | `src/world/` | Terrain, water, sky, plants, props and island layout |
 | `src/towns/` | `index.ts` lists the towns; the theme files hold their buildings |
 | `src/games/<game>/` | `logic.ts` has the rules, `index.ts` the screen |
-| `tests/` | Rule tests for all seven games |
+| `tests/` | Rule tests for all eight games |
 
 [README.md](README.md) explains how to add a town and how to make the island bigger. The three.js guides in
 `.claude/skills/` are for Claude Code; the game does not use them.
@@ -81,7 +81,7 @@ From `G:\LLM\GHGames`:
   Snake steering, and whether sound starts after the first tap. Minesweeper's hard squares are only about 23 pixels
   wide on a small phone.
 - **Browsers other than Chromium,** including Safari on iPhone.
-- **Island frame rate with all seven towns.** It held 144 fps with three. Since then only drawing time has been measured,
+- **Island frame rate with all eight towns.** It held 144 fps with three. Since then only drawing time has been measured,
   at about 3 ms per frame on an RTX 3060 Ti.
 
 ## Names and licenses
@@ -92,7 +92,7 @@ From `G:\LLM\GHGames`:
 ## Suggested next steps
 
 1. Play it on a phone and fix what feels slow, small or awkward.
-2. Fill slot 0, or enlarge the island to 12 plots. The larger size was tried and worked, before the newest art and towns.
+2. Enlarge the island to 12 plots if you want more towns. The larger size was tried and worked, before the newest art and towns.
 3. Check the remaining game names.
 
 Online multiplayer for Snake would need a server, so treat it as a separate project.

@@ -504,6 +504,22 @@ body:not(.sound-off) .sound .cross {
   aspect-ratio: 1;
 }
 
+.lcd {
+  --around: 270px;
+  display: block;
+  border-radius: 12px;
+  touch-action: none;
+}
+
+.footer-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.footer-buttons button:disabled {
+  opacity: 0.4;
+}
+
 .tip {
   margin: 8px 0 0;
   font-size: 13px;

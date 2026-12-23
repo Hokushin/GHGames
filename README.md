@@ -28,7 +28,7 @@ The island has 8 plots. Any plot without a town shows a "coming soon" site.
 3. **Register it.** Add an entry to `TOWNS` in `src/towns/index.ts` with a free `slot`. The arch, portal, minimap
    marker, prompt and saved best score come from that entry.
 
-Slots 1 to 7 are in use. Slot 0 is free.
+All 8 slots are in use, so a new town needs a bigger island first.
 
 ## Making the island bigger
 

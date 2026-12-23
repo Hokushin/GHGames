@@ -1,6 +1,7 @@
 import type { GameModule } from "../games/types";
 import type { TownBuilder } from "./builder";
 import { buildMineTown, buildNumberTown, buildSnakeTown, buildSudokuTown } from "./more-themes";
+import { buildRetroTown } from "./retro-theme";
 import { buildBlockTown, buildFruitTown, buildWordTown } from "./themes";
 
 export interface Town {
@@ -123,5 +124,18 @@ export const TOWNS: readonly Town[] = [
     ground: [190, 214, 170],
     build: buildSnakeTown,
     loadGame: () => import("../games/snake"),
+  },
+  {
+    slot: 0,
+    name: "Retro Town",
+    gameId: "classic-snake",
+    gameTitle: "Classic Snake",
+    help: "Eat apples to grow. Don't hit the walls or your own tail. Every apple makes you a little faster!",
+    badge: "🕹️",
+    color: "#7b4fd6",
+    textColor: "#ffffff",
+    ground: [214, 204, 232],
+    build: buildRetroTown,
+    loadGame: () => import("../games/classic-snake"),
   },
 ];
