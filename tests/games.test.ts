@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BlockBoard, SIZE, type Piece } from "../src/games/block-puzzle/logic.ts";
-import { SIZE as GRID, SnakeBoard } from "../src/games/classic-snake/logic.ts";
+import { Garden, makeSnake, RIVALS, shortest, SIZE as GRID } from "../src/games/classic-snake/logic.ts";
 import { FruitBox, HEIGHT, LINE_Y, makeFruit, RADII, WIDTH } from "../src/games/fruit-merge/logic.ts";
 import { ANSWERS } from "../src/games/word-guess/answers.ts";
 import { DICTIONARY } from "../src/games/word-guess/dictionary.ts";
@@ -103,48 +103,93 @@ test("blocks: the game ends only when nothing left fits", () => {
   }
 });
 
-test("classic snake: eating grows the snake and speeds it up", () => {
-  const board = new SnakeBoard({ body: [{ col: 5, row: 5 }, { col: 4, row: 5 }], heading: "right", food: { col: 6, row: 5 } });
-  const pace = board.pace;
-  assert.equal(board.step(), "ate");
-  assert.deepEqual(board.body, [{ col: 6, row: 5 }, { col: 5, row: 5 }, { col: 4, row: 5 }]);
-  assert.ok(board.pace < pace);
-  assert.ok(!board.body.some((cell) => cell.col === board.food!.col && cell.row === board.food!.row), "food grows on a free square");
+test("classic snake: eating an apple makes the snake longer and faster", () => {
+  const garden = new Garden({ player: makeSnake(0, { col: 5, row: 5 }, "right", 3), rivals: [], apples: [{ col: 6, row: 5 }] });
+  const { pace } = garden;
+  assert.equal(garden.step()[0].kind, "ate");
+  assert.deepEqual(garden.player.body.map((cell) => cell.col), [6, 5, 4, 3]);
+  assert.equal(garden.eaten, 1);
+  assert.ok(garden.pace < pace);
+  assert.ok(garden.apples.length > 0 && !garden.apples.some((cell) => cell.col === 6 && cell.row === 5), "new apples grow elsewhere");
 });
 
-test("classic snake: walls and its own body end the run, but the moving tail does not", () => {
-  const wall = new SnakeBoard({ body: [{ col: 0, row: 3 }, { col: 1, row: 3 }], heading: "left", food: { col: 9, row: 9 } });
-  assert.equal(wall.step(), "crashed");
-  assert.equal(wall.body[0].col, 0, "the snake stays on the board");
-
-  const square = [{ col: 5, row: 5 }, { col: 5, row: 6 }, { col: 6, row: 6 }, { col: 6, row: 5 }];
-  const chase = new SnakeBoard({ body: square, heading: "up", food: { col: 9, row: 9 } });
-  chase.turn("right");
-  assert.equal(chase.step(), "moved", "the tail has left that square");
-  const bite = new SnakeBoard({ body: [...square, { col: 7, row: 5 }], heading: "up", food: { col: 9, row: 9 } });
-  bite.turn("right");
-  assert.equal(bite.step(), "crashed");
+test("classic snake: the garden has no walls", () => {
+  for (const [heading, head, expected] of [
+    ["left", { col: 0, row: 9 }, { col: GRID - 1, row: 9 }],
+    ["down", { col: 9, row: GRID - 1 }, { col: 9, row: 0 }],
+  ] as const) {
+    const garden = new Garden({ player: makeSnake(0, head, heading, 3), rivals: [], apples: [] });
+    garden.step();
+    assert.deepEqual(garden.player.body[0], expected);
+    assert.ok(garden.player.alive);
+  }
+  assert.equal(shortest(1, GRID - 1), -2);
+  assert.equal(shortest(GRID - 1, 1), 2);
 });
 
 test("classic snake: quick turns wait their turn, and reversing is ignored", () => {
-  const board = new SnakeBoard({ body: [{ col: 5, row: 5 }, { col: 4, row: 5 }], heading: "right", food: { col: 9, row: 9 } });
-  assert.equal(board.turn("left"), false);
-  assert.equal(board.turn("up"), true);
-  assert.equal(board.turn("down"), false, "compared with the turn that is waiting");
-  assert.equal(board.turn("left"), true);
-  board.step();
-  board.step();
-  assert.deepEqual(board.body[0], { col: 4, row: 4 });
+  const garden = new Garden({ player: makeSnake(0, { col: 5, row: 5 }, "right", 2), rivals: [], apples: [] });
+  assert.equal(garden.turn("left"), false);
+  assert.equal(garden.turn("up"), true);
+  assert.equal(garden.turn("down"), false, "compared with the turn that is waiting");
+  assert.equal(garden.turn("left"), true);
+  garden.step();
+  garden.step();
+  assert.deepEqual(garden.player.body[0], { col: 4, row: 4 });
 });
 
-test("classic snake: filling the board wins", () => {
-  // Back and forth over every row, with only the last square free
-  const path = Array.from({ length: GRID * GRID }, (_, i) => {
-    const row = Math.floor(i / GRID);
-    return { col: row % 2 ? GRID - 1 - (i % GRID) : i % GRID, row };
-  });
-  const [last, ...body] = path.reverse();
-  const board = new SnakeBoard({ body, heading: "left", food: last });
-  assert.equal(board.step(), "full");
-  assert.equal(board.food, null);
+test("classic snake: biting itself ends the run, but the moving tail is safe", () => {
+  for (const [length, alive] of [[4, true], [5, false]] as const) {
+    const garden = new Garden({ player: makeSnake(0, { col: 9, row: 9 }, "right", length), rivals: [], apples: [] });
+    for (const turn of ["down", "left", "up"] as const) {
+      garden.turn(turn);
+      garden.apples = []; // so it cannot grow on the way
+      garden.step();
+    }
+    garden.turn("right");
+    garden.apples = [];
+    garden.step();
+    assert.equal(garden.player.alive, alive, `length ${length}`);
+  }
+});
+
+test("classic snake: hitting a rival ends the run, and a beaten rival turns into apples", () => {
+  // The rival is a wall across the player's path
+  const wall = makeSnake(1, { col: 8, row: 2 }, "up", 9);
+  const lost = new Garden({ player: makeSnake(0, { col: 7, row: 6 }, "right", 3), rivals: [wall], apples: [] });
+  const crash = lost.step().find((event) => event.kind === "crashed");
+  assert.ok(crash?.kind === "crashed" && crash.snake === lost.player && crash.into === wall);
+
+  // The rival is boxed in by the player's body, so it has to crash
+  const player = makeSnake(0, { col: 20, row: 20 }, "right", 3);
+  const at = (col: number, row: number) => ({ col, row });
+  player.body = [at(12, 6), at(11, 6), at(10, 6), at(9, 6), at(9, 7), at(9, 8), at(10, 8), at(11, 8), at(11, 9), at(11, 10)];
+  const boxed = makeSnake(1, { col: 10, row: 7 }, "left", 5);
+  const won = new Garden({ player, rivals: [boxed], apples: [] });
+  assert.ok(won.step().some((event) => event.kind === "crashed" && event.snake === boxed));
+  assert.ok(won.player.alive && !boxed.alive);
+  assert.ok(won.apples.some((cell) => cell.col === 12 && cell.row === 7));
+  for (let i = 0; i < 60 && !boxed.alive; i++) won.step();
+  assert.ok(boxed.alive, "it comes back later");
+});
+
+test("classic snake: rivals live, eat and stay in the garden on their own", () => {
+  let crashes = 0;
+  let meals = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const garden = new Garden({}, seededRandom(seed));
+    assert.equal(garden.snakes.filter((snake) => snake.alive).length, RIVALS + 1);
+    for (let i = 0; i < 600 && garden.player.alive; i++) {
+      for (const event of garden.step()) {
+        if (event.snake === garden.player) continue;
+        if (event.kind === "ate") meals++;
+        else crashes++;
+      }
+      const squares = garden.snakes.filter((snake) => snake.alive).flatMap((snake) => snake.body);
+      for (const { col, row } of squares) assert.ok(col >= 0 && row >= 0 && col < GRID && row < GRID);
+      assert.equal(new Set(squares.map(({ col, row }) => row * GRID + col)).size, squares.length, "no two snakes share a square");
+    }
+  }
+  assert.ok(meals > 50, `meals ${meals}`);
+  assert.ok(crashes < meals, `crashes ${crashes}, meals ${meals}`);
 });

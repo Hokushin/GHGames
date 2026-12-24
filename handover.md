@@ -5,11 +5,10 @@ Status on 23 December 2026, at commit `2ca1955`.
 ## Where it stands
 
 Puzzle Island is a browser game: a 3D island you explore as a cat or dog, where each town is a different game. All
-eight plots have a finished, playable town. All 23 rule tests pass and the production build works.
+eight plots have a finished, playable town. All 25 rule tests pass and the production build works.
 
 The code is in a public GitHub repository, https://github.com/Hokushin/GHGames. Every push to `main`
-publishes the game to https://hokushin.github.io/GHGames/, once **Settings > Pages > Source** is set to **GitHub
-Actions**. It has not been tried on a real phone.
+publishes the game to https://hokushin.github.io/GHGames/. It has not been tried on a real phone.
 
 ## Running it
 
@@ -32,7 +31,7 @@ From `G:\LLM\GHGames`:
 
 | Slot | Town | Game | Notes |
 |---|---|---|---|
-| 0 | Retro Town | Classic Snake | Grid Snake on an old green screen; speeds up as you eat |
+| 0 | Retro Town | Classic Snake | Grid Snake in a garden without walls, with 7 computer rivals; speeds up as you eat |
 | 1 | Sudoku Town | Sudoku | Three levels, one solution each, pencil notes |
 | 2 | 2048 Town | 2048 | Continues past 2048 |
 | 3 | Fruit Town | Fruit Merge | Switch between fruit and 11 dinosaurs |

@@ -1,12 +1,10 @@
 import { button, el } from "../../dom";
 import { sound } from "../../sound";
 import { load } from "../../storage";
-import { gameCanvas, recordBest, resultCard, ScoreBar } from "../panel";
-import { SIZE, SnakeBoard, type Cell, type Direction } from "./logic";
+import { recordBest, resultCard } from "../panel";
+import { Garden, type Direction, type SnakeEvent } from "./logic";
+import { LOOKS, Painter } from "./painter";
 
-const CELL = 24;
-const EDGE = 8;
-const WIDTH = SIZE * CELL + EDGE * 2;
 const SWIPE_DISTANCE = 18;
 const KEYS: Record<string, Direction> = {
   ArrowUp: "up", KeyW: "up",
@@ -15,151 +13,143 @@ const KEYS: Record<string, Direction> = {
   ArrowRight: "right", KeyD: "right",
 };
 
-// Two shades of an old green screen, and a faint one for the grid
-const SCREEN = "#b7cf6a";
-const GRID = "#aec660";
-const INK = "#24331a";
-
-const APPLE = [
-  "...##.",
-  "..#...",
-  ".####.",
-  "######",
-  "######",
-  ".####.",
-];
-
 export function mount(root: HTMLElement): () => void {
-  const { canvas, context } = gameCanvas(WIDTH, WIDTH);
-  canvas.className = "lcd square";
-  const scores = new ScoreBar("Score", "Best");
-  const pauseButton = button("Pause", "", () => togglePause());
-  const stage = el("div", "stage", canvas);
+  const canvas = el("canvas", "arena garden");
+  const painter = new Painter(canvas.getContext("2d")!);
+  const score = el("strong");
+  const best = el("strong");
+  const tally = el("div", "garden-tally", el("span", "", "Apples ", score), el("span", "", "Best ", best));
+  const pauseButton = button("Pause", "garden-pause", () => togglePause());
+  const ready = el(
+    "div",
+    "garden-ready",
+    el("b", "", "Ready?"),
+    el("span", "keys-only", "Press an arrow key to start"),
+    el("span", "touch-only", "Swipe to start"),
+  );
+  const stage = el("div", "stage", canvas, tally, pauseButton);
   root.append(
     el(
       "div",
-      "canvas-game",
-      scores.root,
+      "",
       stage,
-      el(
-        "div",
-        "game-footer",
-        el("span", "keys-only", "Arrow keys or WASD. Space pauses."),
-        el("span", "touch-only", "Swipe on the screen to turn"),
-        el("div", "footer-buttons", pauseButton, button("Restart", "", () => start())),
-      ),
+      el("p", "tip keys-only", "Turn with the arrow keys or WASD. Space pauses. You are the yellow snake."),
+      el("p", "tip touch-only", "Swipe anywhere to turn. You are the yellow snake."),
     ),
   );
 
-  let board = new SnakeBoard();
+  let garden = new Garden();
   /** "ready" waits for the first turn. */
   let mode: "ready" | "running" | "paused" | "over" = "ready";
   let bestBefore = 0;
-  let result: HTMLElement | null = null;
-  let timer = 0;
+  let card: HTMLElement | null = null;
 
-  const square = ({ col, row }: Cell, inset: number): void => {
-    context.fillRect(EDGE + col * CELL + inset, EDGE + row * CELL + inset, CELL - inset * 2, CELL - inset * 2);
-  };
+  const resize = new ResizeObserver(() => {
+    const density = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(canvas.clientWidth * density);
+    canvas.height = Math.round(canvas.clientHeight * density);
+    painter.resize(canvas.clientWidth, canvas.clientHeight, density);
+  });
+  resize.observe(canvas);
 
-  const caption = (title: string, detail: string): void => {
-    context.fillStyle = INK;
-    context.fillRect(EDGE, WIDTH * 0.2, WIDTH - EDGE * 2, 74);
-    context.fillStyle = SCREEN;
-    context.textAlign = "center";
-    context.font = '800 26px "Courier New", monospace';
-    context.fillText(title, WIDTH / 2, WIDTH * 0.2 + 34);
-    context.font = '700 15px "Courier New", monospace';
-    context.fillText(detail, WIDTH / 2, WIDTH * 0.2 + 58);
-  };
-
-  const draw = (): void => {
-    context.fillStyle = INK;
-    context.fillRect(0, 0, WIDTH, WIDTH);
-    context.fillStyle = SCREEN;
-    context.fillRect(EDGE, EDGE, WIDTH - EDGE * 2, WIDTH - EDGE * 2);
-    context.fillStyle = GRID;
-    for (let row = 0; row < SIZE; row++) for (let col = 0; col < SIZE; col++) square({ col, row }, 1.5);
-
-    context.fillStyle = INK;
-    const { body, food } = board;
-    body.forEach((cell, i) => {
-      square(cell, i === 0 ? 0.5 : 2);
-      const next = body[i + 1];
-      if (!next) return;
-      // Fill the gap to the next piece, so the body reads as one line even where it lies beside itself
-      square({ col: (cell.col + next.col) / 2, row: (cell.row + next.row) / 2 }, 2);
-    });
-    const [head] = body;
-    const x = EDGE + (head.col + 0.5) * CELL;
-    const y = EDGE + (head.row + 0.5) * CELL;
-    context.fillStyle = SCREEN;
-    const upright = board.heading === "up" || board.heading === "down";
-    const forward = board.heading === "up" || board.heading === "left" ? -3 : 3;
-    for (const side of [-5, 5]) context.fillRect(x + (upright ? side : forward) - 2.5, y + (upright ? forward : side) - 2.5, 5, 5);
-
-    context.fillStyle = INK;
-    if (food) {
-      const pixel = 3;
-      const inset = (CELL - APPLE.length * pixel) / 2;
-      APPLE.forEach((line, r) =>
-        [...line].forEach((mark, c) => {
-          if (mark === "#") context.fillRect(EDGE + food.col * CELL + inset + c * pixel, EDGE + food.row * CELL + inset + r * pixel, pixel, pixel);
-        }),
-      );
-    }
-
-    const touch = document.body.classList.contains("touch");
-    if (mode === "ready") caption("READY?", touch ? "Swipe to start" : "Press an arrow key");
-    if (mode === "paused") caption("PAUSED", touch ? "Swipe to go on" : "Space to go on");
+  const show = (next: HTMLElement | null): void => {
+    card?.remove();
+    card = next;
+    if (next) stage.append(next);
   };
 
   const setMode = (next: typeof mode): void => {
     mode = next;
-    clearTimeout(timer);
-    if (mode === "running") timer = window.setTimeout(advance, board.pace);
-    pauseButton.textContent = mode === "paused" ? "Resume" : "Pause";
-    pauseButton.disabled = mode === "ready" || mode === "over";
-    draw();
+    pauseButton.hidden = mode !== "running";
+    if (mode === "ready") show(ready);
+    else if (mode === "running") show(null);
+    else if (mode === "paused") {
+      show(
+        el(
+          "div",
+          "result",
+          el("h3", "", "Paused"),
+          el("p", "", "The snakes are waiting for you."),
+          button("Resume", "primary", () => togglePause()),
+          " ",
+          button("Restart", "", () => start()),
+        ),
+      );
+    }
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); // keeps Space for pausing
   };
 
   const showScore = (): void => {
-    scores.set("Score", board.eaten);
-    scores.set("Best", recordBest("classic-snake", board.eaten));
+    score.textContent = garden.eaten.toLocaleString();
+    best.textContent = recordBest("classic-snake", garden.eaten).toLocaleString();
   };
 
   const start = (): void => {
-    result?.remove();
-    result = null;
     bestBefore = load("best:classic-snake", 0);
-    board = new SnakeBoard();
+    garden = new Garden();
+    painter.reset(garden);
     showScore();
     setMode("ready");
-    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  };
+
+  const finish = (event: SnakeEvent & { kind: "crashed" }): void => {
+    setMode("over");
+    const isBest = garden.eaten > bestBefore;
+    sound.play(isBest ? "win" : "lose");
+    const apples = `${garden.eaten} ${garden.eaten === 1 ? "apple" : "apples"}`;
+    show(
+      resultCard(
+        event.into === garden.player ? "You bit your own tail!" : `You hit the ${LOOKS[event.into.id].name} snake!`,
+        `${isBest ? "New best" : "You ate"}: ${apples}.`,
+        start,
+      ),
+    );
   };
 
   const advance = (): void => {
-    const outcome = board.step();
-    if (outcome === "ate") sound.play("munch", board.eaten % 6);
-    if (outcome === "ate" || outcome === "full") showScore();
-    if (outcome === "moved" || outcome === "ate") return setMode("running");
-    setMode("over");
-    const isBest = board.eaten > bestBefore;
-    sound.play(isBest || outcome === "full" ? "win" : "lose");
-    const apples = `${board.eaten} ${board.eaten === 1 ? "apple" : "apples"}`;
-    result = resultCard(outcome === "full" ? "You filled the board!" : "Game over!", `${isBest ? "New best" : "You ate"}: ${apples}.`, start);
-    stage.append(result);
+    for (const event of garden.step()) {
+      const mine = event.snake === garden.player;
+      if (event.kind === "ate") {
+        painter.ate(event.snake, event.at);
+        if (!mine) continue;
+        sound.play("munch", garden.eaten % 6);
+        showScore();
+      } else if (mine) finish(event);
+      else {
+        painter.crashed(event.snake);
+        if (event.into === garden.player) sound.play("clear", 1);
+      }
+    }
+  };
+
+  let last = performance.now();
+  let pending = 0;
+  let request = 0;
+  const loop = (now: number): void => {
+    request = requestAnimationFrame(loop);
+    const delta = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (mode === "running") {
+      pending += delta * 1000;
+      while (mode === "running" && pending >= garden.pace) {
+        pending -= garden.pace;
+        advance();
+      }
+    }
+    // Before the first step and after a crash, the snakes rest in the middle of their squares.
+    const progress = mode === "ready" || mode === "over" ? 1 : Math.min(1, pending / garden.pace);
+    painter.draw(garden, progress, mode === "paused" ? 0 : delta);
   };
 
   const togglePause = (): void => {
     if (mode === "running") setMode("paused");
     else if (mode === "paused") setMode("running");
-    pauseButton.blur();
   };
 
   const turn = (direction: Direction): void => {
     if (mode === "over") return;
-    board.turn(direction);
+    garden.turn(direction);
+    if (mode === "ready") pending = garden.pace; // leaves at once
     if (mode !== "running") setMode("running");
   };
 
@@ -198,8 +188,10 @@ export function mount(root: HTMLElement): () => void {
   for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, () => (from = null));
 
   start();
+  request = requestAnimationFrame(loop);
   return () => {
-    clearTimeout(timer);
+    cancelAnimationFrame(request);
+    resize.disconnect();
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("blur", onAway);
     document.removeEventListener("visibilitychange", onAway);

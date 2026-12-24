@@ -504,20 +504,52 @@ body:not(.sound-off) .sound .cross {
   aspect-ratio: 1;
 }
 
-.lcd {
-  --around: 270px;
-  display: block;
-  border-radius: 12px;
-  touch-action: none;
+.garden {
+  cursor: default;
 }
 
-.footer-buttons {
+.garden-tally,
+.garden-pause {
+  position: absolute;
+  top: 10px;
+  border-radius: 10px;
+  color: #fff;
+  background: rgba(18, 48, 38, 0.72);
+}
+
+.garden-tally {
+  left: 10px;
   display: flex;
-  gap: 8px;
+  gap: 14px;
+  padding: 7px 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
-.footer-buttons button:disabled {
-  opacity: 0.4;
+.garden-tally strong {
+  font-size: 17px;
+}
+
+.garden-pause {
+  right: 10px;
+}
+
+.garden-ready {
+  position: absolute;
+  top: 24%;
+  display: grid;
+  justify-items: center;
+  padding: 12px 22px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgba(10, 40, 30, 0.35);
+  pointer-events: none;
+}
+
+.garden-ready b {
+  font-size: 22px;
 }
 
 .tip {
