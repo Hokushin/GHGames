@@ -3,6 +3,8 @@ export const SIZE = 48;
 export const RIVALS = 7;
 const APPLES = 40;
 const START_LENGTH = 4;
+/** Chance per step that a golden apple appears, when there is none: about once a minute. */
+const GOLDEN_CHANCE = 1 / 450;
 /** Rivals stop growing here, so they never fill the garden. */
 const RIVAL_LIMIT = 26;
 const RIVAL_REST = 30;
@@ -27,13 +29,15 @@ export interface Snake {
   heading: Direction;
   /** The square the tail left in the last step, or null if the snake grew instead. */
   left: Cell | null;
+  /** Squares still to grow, one per step. */
+  growing: number;
   alive: boolean;
   /** Steps until a beaten rival returns. */
   rest: number;
 }
 
 export type SnakeEvent =
-  | { kind: "ate"; snake: Snake; at: Cell }
+  | { kind: "ate"; snake: Snake; at: Cell; golden: boolean }
   /** `into` is the snake that was hit, which can be the same one. */
   | { kind: "crashed"; snake: Snake; into: Snake };
 
@@ -67,28 +71,34 @@ const sameAxis = (a: Direction, b: Direction): boolean => (MOVES[a][0] === 0) ==
 export function makeSnake(id: number, head: Cell, heading: Direction, length: number): Snake {
   const [col, row] = MOVES[heading];
   const body = Array.from({ length }, (_, i) => ({ col: wrap(head.col - col * i), row: wrap(head.row - row * i) }));
-  return { id, body, heading, left: null, alive: true, rest: 0 };
+  return { id, body, heading, left: null, growing: 0, alive: true, rest: 0 };
 }
 
 export class Garden {
   readonly player: Snake;
   readonly snakes: Snake[];
   apples: Cell[];
+  /** Doubles the length of the snake that eats it. There is at most one. */
+  golden: Cell | null;
+  /** Apples the player ate, golden or not. */
   eaten = 0;
+  /** Squares the player has grown, or is about to. */
+  score = 0;
   private readonly turns: Direction[] = [];
   private readonly random: () => number;
 
   constructor(
-    { player, rivals, apples }: { player?: Snake; rivals?: Snake[]; apples?: Cell[] } = {},
+    { player, rivals, apples, golden }: { player?: Snake; rivals?: Snake[]; apples?: Cell[]; golden?: Cell } = {},
     random: () => number = Math.random,
   ) {
     this.random = random;
     this.player = player ?? makeSnake(0, { col: SIZE / 2, row: SIZE / 2 }, "right", START_LENGTH);
     this.snakes = [this.player, ...(rivals ?? [])];
     this.apples = apples ?? [];
+    this.golden = golden ?? null;
     if (!rivals) {
       for (let id = 1; id <= RIVALS; id++) {
-        const rival: Snake = { id, body: [], heading: "up", left: null, alive: false, rest: 0 };
+        const rival: Snake = { id, body: [], heading: "up", left: null, growing: 0, alive: false, rest: 0 };
         this.snakes.push(rival);
         this.settle(rival, 10);
       }
@@ -122,8 +132,13 @@ export class Garden {
     const next = moving.map((snake) => {
       const head = beside(snake.body[0], snake.heading);
       const apple = this.apples.findIndex((cell) => indexOf(cell) === indexOf(head));
-      const grows = apple >= 0 && (snake === this.player || snake.body.length < RIVAL_LIMIT);
-      return { snake, head, apple, rest: grows ? snake.body : snake.body.slice(0, -1), left: grows ? null : snake.body.at(-1)! };
+      const golden = this.golden !== null && indexOf(this.golden) === indexOf(head);
+      const length = snake.body.length + snake.growing;
+      let gain = golden ? length : apple >= 0 ? 1 : 0;
+      if (snake !== this.player) gain = Math.min(gain, Math.max(0, RIVAL_LIMIT - length));
+      const growing = snake.growing + gain;
+      const [rest, left] = growing > 0 ? [snake.body, null] : [snake.body.slice(0, -1), snake.body.at(-1)!];
+      return { snake, head, apple, golden, gain, growing: Math.max(0, growing - 1), rest, left };
     });
 
     // Tails have moved on by now, so following one closely is safe.
@@ -136,14 +151,19 @@ export class Garden {
     }
 
     const bitten = new Set<Cell>();
-    for (const { snake, head, apple, rest, left } of next) {
+    for (const { snake, head, apple, golden, gain, growing, rest, left } of next) {
       if (crashes.has(snake)) continue;
       snake.body = [head, ...rest];
       snake.left = left;
-      if (apple < 0) continue;
-      bitten.add(this.apples[apple]);
-      if (snake === this.player) this.eaten++;
-      events.push({ kind: "ate", snake, at: head });
+      snake.growing = growing;
+      if (golden) this.golden = null;
+      else if (apple >= 0) bitten.add(this.apples[apple]);
+      else continue;
+      if (snake === this.player) {
+        this.eaten++;
+        this.score += gain;
+      }
+      events.push({ kind: "ate", snake, at: head, golden });
     }
     this.apples = this.apples.filter((cell) => !bitten.has(cell));
     for (const [snake, into] of crashes) {
@@ -158,6 +178,7 @@ export class Garden {
       if (--snake.rest <= 0) this.settle(snake, 17);
     }
     this.growApples();
+    if (!this.golden && this.random() < GOLDEN_CHANCE) this.golden = this.freeCell();
     return events;
   }
 
@@ -171,7 +192,7 @@ export class Garden {
   private choose(snake: Snake, taken: Uint8Array): Direction {
     const [head] = snake.body;
     const careless = this.random() < CARELESS;
-    const near = this.apples.filter((apple) => distance(head, apple) <= RIVAL_SIGHT);
+    const near = [...this.apples, ...(this.golden ? [this.golden] : [])].filter((apple) => distance(head, apple) <= RIVAL_SIGHT);
     let best = snake.heading;
     let bestScore = -Infinity;
     for (const direction of DIRECTIONS) {
@@ -215,30 +236,43 @@ export class Garden {
       const heading = DIRECTIONS[Math.floor(this.random() * DIRECTIONS.length)];
       const { body } = makeSnake(rival.id, head, heading, 5 + Math.floor(this.random() * 6));
       if ([beside(head, heading), ...body].some((cell) => taken[indexOf(cell)] || distance(cell, this.player.body[0]) < away)) continue;
-      Object.assign(rival, { body, heading, left: null, alive: true, rest: 0 });
+      Object.assign(rival, { body, heading, left: null, growing: 0, alive: true, rest: 0 });
       return;
     }
   }
 
   /** A beaten snake leaves an apple on every other square. */
   private dropApples(snake: Snake): void {
-    const used = new Set(this.apples.map(indexOf));
-    const taken = this.takenSquares();
+    const taken = this.usedSquares();
     snake.body.forEach((cell, i) => {
-      if (i % 2 === 0 && !used.has(indexOf(cell)) && !taken[indexOf(cell)]) this.apples.push(cell);
+      if (i % 2 === 0 && !taken[indexOf(cell)]) this.apples.push(cell);
     });
   }
 
   private growApples(): void {
-    if (this.apples.length >= APPLES) return;
-    const taken = this.takenSquares();
-    for (const apple of this.apples) taken[indexOf(apple)] = 1;
-    for (let attempt = 0; attempt < 400 && this.apples.length < APPLES; attempt++) {
-      const cell = this.randomCell();
-      if (taken[indexOf(cell)]) continue;
-      taken[indexOf(cell)] = 1;
+    while (this.apples.length < APPLES) {
+      const cell = this.freeCell();
+      if (!cell) return;
       this.apples.push(cell);
     }
+  }
+
+  /** Squares with a snake or an apple. */
+  private usedSquares(): Uint8Array {
+    const used = this.takenSquares();
+    for (const apple of this.apples) used[indexOf(apple)] = 1;
+    if (this.golden) used[indexOf(this.golden)] = 1;
+    return used;
+  }
+
+  /** A random square with nothing on it, or null if a few tries find none. */
+  private freeCell(): Cell | null {
+    const used = this.usedSquares();
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const cell = this.randomCell();
+      if (!used[indexOf(cell)]) return cell;
+    }
+    return null;
   }
 
   private randomCell(): Cell {

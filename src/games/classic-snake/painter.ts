@@ -28,6 +28,10 @@ const VIEW = 16;
 const PATCH = 24;
 const TURN = Math.PI * 2;
 
+/** Outline, skin and burst colors. */
+const RED = { dark: "#8f1622", main: "#e8313c", burst: ["#ff5a4f", "#ffd9c9", "#8fdc6a"] };
+const GOLD = { dark: "#a86400", main: "#ffc21f", burst: ["#ffd84a", "#fff6c2", "#ff9f1a"] };
+
 interface Point {
   x: number;
   y: number;
@@ -57,6 +61,7 @@ export class Painter {
   private camera: Point = { x: 0, y: 0 };
   private seconds = 0;
   private bits: Bit[] = [];
+  private cheer = { text: "", age: 9 };
   /** Swallowed apples sliding down each snake, as distances from its head. */
   private readonly meals = new Map<Snake, number[]>();
   private readonly angles = new Map<Snake, number>();
@@ -88,14 +93,16 @@ export class Painter {
     const [head] = garden.player.body;
     this.camera = { x: head.col, y: head.row };
     this.bits = [];
+    this.cheer.age = 9;
     this.meals.clear();
     this.angles.clear();
     for (const apple of garden.apples) this.grown.set(apple, -9);
   }
 
-  ate(snake: Snake, at: Cell): void {
+  ate(snake: Snake, at: Cell, golden: boolean): void {
     this.meals.set(snake, [...(this.meals.get(snake) ?? []), 0]);
-    this.burst(at, ["#ff5a4f", "#ffd9c9", "#8fdc6a"], 9);
+    this.burst(at, golden ? GOLD.burst : RED.burst, golden ? 36 : 9);
+    if (golden && snake.id === 0) this.cheer = { text: "Double length!", age: 0 };
   }
 
   crashed(snake: Snake): void {
@@ -116,6 +123,7 @@ export class Painter {
 
     this.drawLawn();
     for (const apple of garden.apples) this.drawApple(apple);
+    if (garden.golden) this.drawApple(garden.golden, true);
     const alive = garden.snakes.filter((snake) => snake.alive || snake === garden.player);
     for (const snake of alive.reverse()) this.drawSnake(snake, progress, delta); // the player last, on top
     this.drawBits(delta);
@@ -127,7 +135,9 @@ export class Painter {
     shade.addColorStop(1, "rgba(16, 50, 40, 0.38)");
     context.fillStyle = shade;
     context.fillRect(0, 0, width, height);
+    if (garden.golden) this.pointTo(garden.golden);
     this.drawMap(garden);
+    this.drawCheer(delta);
   }
 
   private toX(x: number): number {
@@ -217,7 +227,7 @@ export class Painter {
     }
   }
 
-  private drawApple(apple: Cell): void {
+  private drawApple(apple: Cell, golden = false): void {
     const { context, cell } = this;
     if (!this.grown.has(apple)) this.grown.set(apple, this.seconds);
     const spot = this.nearest(apple);
@@ -225,11 +235,25 @@ export class Painter {
     const ground = this.toY(spot.y);
     if (!this.visible(x, ground, cell)) return;
     const age = Math.min(1, (this.seconds - this.grown.get(apple)!) / 0.3);
-    const size = cell * 0.34 * age * (1 + Math.sin(age * Math.PI) * 0.25);
+    const size = cell * (golden ? 0.44 : 0.34) * age * (1 + Math.sin(age * Math.PI) * 0.25);
     const y = ground - cell * 0.04 - Math.abs(Math.sin(this.seconds * 2.2 + apple.col)) * cell * 0.06;
     this.oval(x, ground + cell * 0.3, size * 0.9, size * 0.32, "rgba(25, 65, 35, 0.32)");
+    const { dark, main } = golden ? GOLD : RED;
+    if (golden) {
+      // Turning rays of light
+      context.fillStyle = "rgba(255, 238, 140, 0.5)";
+      context.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const angle = this.seconds * 0.8 + (i * TURN) / 8;
+        const reach = cell * (0.95 + Math.sin(this.seconds * 4 + i * 2) * 0.12);
+        context.moveTo(x, y);
+        context.lineTo(x + Math.cos(angle - 0.16) * reach, y + Math.sin(angle - 0.16) * reach);
+        context.lineTo(x + Math.cos(angle + 0.16) * reach, y + Math.sin(angle + 0.16) * reach);
+      }
+      context.fill();
+    }
     // Two lobes make the dent at the top
-    for (const [radius, color] of [[1.12, "#8f1622"], [1, "#e8313c"]] as const) {
+    for (const [radius, color] of [[1.12, dark], [1, main]] as const) {
       this.dot(x - size * 0.32, y, size * 0.72 * radius, color);
       this.dot(x + size * 0.32, y, size * 0.72 * radius, color);
       this.oval(x, y + size * 0.22, size * 0.66 * radius, size * 0.72 * radius, color);
@@ -421,6 +445,51 @@ export class Painter {
     }
   }
 
+  /** An arrow at the edge of the screen while the golden apple is out of view. */
+  private pointTo(apple: Cell): void {
+    const { context, width, height } = this;
+    const spot = this.nearest(apple);
+    const dx = this.toX(spot.x) - width / 2;
+    const dy = this.toY(spot.y) - height / 2;
+    if (this.visible(dx + width / 2, dy + height / 2, 0)) return;
+    const inset = 26;
+    const scale = Math.min((width / 2 - inset) / Math.abs(dx), (height / 2 - inset) / Math.abs(dy));
+    context.save();
+    context.translate(width / 2 + dx * scale, height / 2 + dy * scale);
+    context.rotate(Math.atan2(dy, dx));
+    const size = 13 + Math.sin(this.seconds * 5) * 2;
+    context.beginPath();
+    context.moveTo(size, 0);
+    context.lineTo(-size * 0.7, -size * 0.8);
+    context.lineTo(-size * 0.3, 0);
+    context.lineTo(-size * 0.7, size * 0.8);
+    context.closePath();
+    context.lineJoin = "round";
+    context.lineWidth = 5;
+    context.strokeStyle = GOLD.dark;
+    context.stroke();
+    context.fillStyle = GOLD.main;
+    context.fill();
+    context.restore();
+  }
+
+  private drawCheer(delta: number): void {
+    const { context, cheer, width, height } = this;
+    cheer.age += delta;
+    if (cheer.age > 1.8) return;
+    context.globalAlpha = 1 - (cheer.age / 1.8) ** 3;
+    context.font = '800 28px "Segoe UI", system-ui, sans-serif';
+    context.textAlign = "center";
+    context.lineJoin = "round";
+    context.lineWidth = 6;
+    context.strokeStyle = GOLD.dark;
+    const y = height * 0.32 - cheer.age * 14;
+    context.strokeText(cheer.text, width / 2, y);
+    context.fillStyle = "#fff3b0";
+    context.fillText(cheer.text, width / 2, y);
+    context.globalAlpha = 1;
+  }
+
   /** The whole garden in a corner, with the player always in the middle. */
   private drawMap(garden: Garden): void {
     const { context } = this;
@@ -451,6 +520,10 @@ export class Painter {
         const { x, y } = spot(cell);
         context.fillRect(x - block / 2, y - block / 2, block, block);
       }
+    }
+    if (garden.golden) {
+      const { x, y } = spot(garden.golden);
+      this.dot(x, y, 3 + Math.sin(this.seconds * 5), GOLD.main);
     }
     const { x, y } = spot(garden.player.body[0]);
     this.dot(x, y, 3, "#ffffff");

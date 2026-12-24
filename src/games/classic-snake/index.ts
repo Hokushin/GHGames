@@ -18,7 +18,7 @@ export function mount(root: HTMLElement): () => void {
   const painter = new Painter(canvas.getContext("2d")!);
   const score = el("strong");
   const best = el("strong");
-  const tally = el("div", "garden-tally", el("span", "", "Apples ", score), el("span", "", "Best ", best));
+  const tally = el("div", "garden-tally", el("span", "", "Score ", score), el("span", "", "Best ", best));
   const pauseButton = button("Pause", "garden-pause", () => togglePause());
   const ready = el(
     "div",
@@ -33,8 +33,8 @@ export function mount(root: HTMLElement): () => void {
       "div",
       "",
       stage,
-      el("p", "tip keys-only", "Turn with the arrow keys or WASD. Space pauses. You are the yellow snake."),
-      el("p", "tip touch-only", "Swipe anywhere to turn. You are the yellow snake."),
+      el("p", "tip keys-only", "Turn with the arrow keys or WASD. Space pauses. A golden apple doubles your length!"),
+      el("p", "tip touch-only", "Swipe anywhere to turn. A golden apple doubles your length!"),
     ),
   );
 
@@ -80,8 +80,8 @@ export function mount(root: HTMLElement): () => void {
   };
 
   const showScore = (): void => {
-    score.textContent = garden.eaten.toLocaleString();
-    best.textContent = recordBest("classic-snake", garden.eaten).toLocaleString();
+    score.textContent = garden.score.toLocaleString();
+    best.textContent = recordBest("classic-snake", garden.score).toLocaleString();
   };
 
   const start = (): void => {
@@ -94,13 +94,12 @@ export function mount(root: HTMLElement): () => void {
 
   const finish = (event: SnakeEvent & { kind: "crashed" }): void => {
     setMode("over");
-    const isBest = garden.eaten > bestBefore;
+    const isBest = garden.score > bestBefore;
     sound.play(isBest ? "win" : "lose");
-    const apples = `${garden.eaten} ${garden.eaten === 1 ? "apple" : "apples"}`;
     show(
       resultCard(
         event.into === garden.player ? "You bit your own tail!" : `You hit the ${LOOKS[event.into.id].name} snake!`,
-        `${isBest ? "New best" : "You ate"}: ${apples}.`,
+        `${isBest ? "New best" : "Your score"}: ${garden.score.toLocaleString()}.`,
         start,
       ),
     );
@@ -110,9 +109,10 @@ export function mount(root: HTMLElement): () => void {
     for (const event of garden.step()) {
       const mine = event.snake === garden.player;
       if (event.kind === "ate") {
-        painter.ate(event.snake, event.at);
+        painter.ate(event.snake, event.at, event.golden);
         if (!mine) continue;
-        sound.play("munch", garden.eaten % 6);
+        if (event.golden) sound.play("clear", 5);
+        else sound.play("munch", garden.eaten % 6);
         showScore();
       } else if (mine) finish(event);
       else {

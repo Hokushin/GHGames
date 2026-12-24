@@ -113,6 +113,44 @@ test("classic snake: eating an apple makes the snake longer and faster", () => {
   assert.ok(garden.apples.length > 0 && !garden.apples.some((cell) => cell.col === 6 && cell.row === 5), "new apples grow elsewhere");
 });
 
+test("classic snake: a golden apple doubles the length, one square per step", () => {
+  const golden = { col: 6, row: 5 };
+  const garden = new Garden({ player: makeSnake(0, { col: 5, row: 5 }, "right", 7), rivals: [], apples: [], golden });
+  const [meal] = garden.step();
+  assert.ok(meal.kind === "ate" && meal.golden);
+  assert.equal(garden.golden, null);
+  assert.equal(garden.score, 7);
+  for (let length = 8; length <= 14; length++) {
+    assert.equal(garden.player.body.length, length);
+    garden.apples = [];
+    garden.golden = null;
+    garden.step();
+  }
+  assert.equal(garden.player.body.length, 14, "then it stops growing");
+
+  const rival = makeSnake(1, { col: 5, row: 5 }, "right", 20);
+  const race = new Garden({ rivals: [rival], apples: [], golden }, seededRandom(1));
+  race.step();
+  assert.equal(race.golden, null, "a rival can take it");
+  for (let i = 0; i < 12 && rival.alive; i++) race.step();
+  assert.ok(rival.body.length > 21 && rival.body.length <= 26, `rivals keep their limit: ${rival.body.length}`);
+});
+
+test("classic snake: golden apples are rare, and never more than one", () => {
+  const garden = new Garden({ rivals: [], apples: [] }, seededRandom(3));
+  let seen = 0;
+  const steps = 45000;
+  for (let i = 0; i < steps; i++) {
+    garden.apples = [];
+    garden.player.body.length = 4; // circling the garden without growing
+    garden.player.growing = 0;
+    garden.step();
+    if (garden.golden) seen++;
+    garden.golden = null;
+  }
+  assert.ok(seen > steps / 600 && seen < steps / 340, `seen ${seen}`);
+});
+
 test("classic snake: the garden has no walls", () => {
   for (const [heading, head, expected] of [
     ["left", { col: 0, row: 9 }, { col: GRID - 1, row: 9 }],
